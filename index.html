@@ -748,7 +748,7 @@
       const sents = explainSentences(x).map(s => `<p>${esc(s)}</p>`).join('');
       const note = [x.partial ? `Mês em andamento: dados até ${x.partial.slice(8)}/${x.partial.slice(5, 7)}, então a comparação com o mês anterior pode parecer favorável.` : '',
         tab === 'all' ? '' : `Mostrando só ${nm}.`].filter(Boolean).map(t => `<p class="xp-muted">${esc(t)}</p>`).join('');
-      const savNote = tab === 'all' && state.txs.some(t => monthOf(t) === d.cur && acctOf(t) === 'savings' && t.cat !== 'transfer') ? '<p class="xp-muted">A poupança tem movimentos próprios neste mês, que aparecem na aba Poupança e não entram no resultado de “Tudo junto”.</p>' : '';
+      const savNote = tab === 'all' && state.txs.some(t => monthOf(t) === d.cur && acctOf(t) === 'savings' && t.cat !== 'transfer') ? '<p class="xp-muted">Este resumo soma a conta corrente e a poupança. Transferências entre as duas não contam como renda nem como gasto.</p>' : '';
       const topH = x.top.length ? `<ul>${x.top.map(c => row(`${esc(catName(c.k))} <span class="xp-muted">(${c.pct}%)</span>`, esc(c.why), esc(fmt(c.v)), c.pct)).join('')}</ul>` : '<p class="xp-muted">Sem gastos neste mês.</p>';
       const bigH = x.big.length ? `<ul>${x.big.map(t => `<li class="xp-row" title="${esc(t.desc)}"><span><span>${esc(cleanDesc(t.desc))}</span><span class="xp-muted" style="display:block">${t.date.slice(8)}/${t.date.slice(5, 7)} · ${esc(catName(t.cat))}</span></span><span class="amt">${esc(fmt(-t.amount))}</span></li>`).join('')}</ul>` : '<p class="xp-muted">Nenhum gasto neste mês.</p>';
       const I = x.inst;
