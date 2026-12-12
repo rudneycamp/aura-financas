@@ -21,7 +21,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -46,7 +45,6 @@
     .monefy-btn:hover { transform: translateY(-3px); border-color: var(--neon-cyan); }
     .monefy-btn:active { transform: scale(.97); }
     .tag-holo { background: rgba(0,242,254,.1); border: 1px solid rgba(0,242,254,.35); }
-    #three-canvas-container { width: 100%; height: 160px; border-radius: 24px; position: relative; overflow: hidden; touch-action: pan-y; }
     .field { width: 100%; background: rgba(2,6,23,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: .7rem 1rem; color: #fff; }
     select.field option { background: #0b162c; }
     #month-table thead th:not(:first-child), #month-table td { text-align: right; }
@@ -173,7 +171,7 @@
     </section>
 
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div class="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-6">
 
         <div class="sm:col-span-2 pt-2 min-w-0">
           <h2 id="now-title" class="text-sm text-slate-300">Você tem agora</h2>
@@ -206,14 +204,6 @@
         </div>
       </div>
 
-      <div class="glass-sexy p-6 lg:col-span-5 hidden sm:flex flex-col justify-between">
-        <div class="flex justify-between items-center">
-          <h3 class="text-sm font-bold text-white">Cartão Titanium</h3>
-          <span class="text-xs text-cyan-300 font-bold tag-holo px-3 py-1 rounded-full">Arraste para girar</span>
-        </div>
-        <div id="three-canvas-container" class="cursor-grab my-2" role="img" aria-label="Cartão 3D giratório"></div>
-        <div class="hidden"><p id="card-title"></p><p id="card-used"></p></div>
-      </div>
     </section>
 
     <section id="explain" class="glass-sexy p-6 xp" aria-label="Seu mês em palavras">
@@ -871,7 +861,6 @@
         $('rate-sub').textContent = 'Sem receita neste mês'; $('rate-sub').className = 'text-xs mt-2 font-bold text-slate-400';
       }
 
-      $('card-used').textContent = fmt(d.cardUsed);
 
       $('subs-total').textContent = d.subs.length ? fmt(r2(d.subs.reduce((a, s) => a + s.amount, 0))) + '/mês' : '';
       $('subs-note').textContent = state.demo ? 'Exemplos de demonstração' : 'Detectadas em 3 meses ou mais de histórico';
@@ -945,7 +934,6 @@
 
       const A = d.accts, none = 'Importe o extrato', isNow = d.cur === d.latest, when = isNow ? 'este mês' : 'em ' + monthLabel(d.cur);
       $('net-title').textContent = isNow ? 'Resultado do mês' : 'Resultado de ' + monthLabel(d.cur);
-      $('card-title').textContent = 'No cartão ' + when;
       $('acct-checking-bal').textContent = A.checkingBal === null ? '—' : fmt(A.checkingBal);
       $('acct-checking-sub').textContent = A.checkingBal === null ? none : `Saiu da conta ${when}: ${fmt(A.checkingOut)} (inclui fatura do cartão e transferências)`;
       $('acct-savings-bal').textContent = A.savingsBal === null ? '—' : fmt(A.savingsBal);
@@ -1795,55 +1783,6 @@
       state = seed(); viewMonth = null; save(); render();
     }
 
-    // ---------- CARTÃO 3D ----------
-    const container = $('three-canvas-container');
-    try {
-      if (typeof THREE === 'undefined') throw new Error('sem three');
-      const W = () => container.clientWidth, H = () => container.clientHeight;
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, W() / H(), .1, 100); camera.position.z = 4.2;
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-      renderer.setSize(W(), H()); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      container.appendChild(renderer.domElement);
-
-      const cv = document.createElement('canvas'); cv.width = 1040; cv.height = 640;
-      const c = cv.getContext('2d');
-      const bg = c.createLinearGradient(0, 0, 1040, 640);
-      bg.addColorStop(0, '#06162f'); bg.addColorStop(.55, '#0b2a55'); bg.addColorStop(1, '#2a0a5e');
-      c.fillStyle = bg; c.fillRect(0, 0, 1040, 640);
-      const chip = c.createLinearGradient(80, 200, 200, 300); chip.addColorStop(0, '#f6e7b0'); chip.addColorStop(1, '#b8934a');
-      c.fillStyle = chip; c.beginPath(); (c.roundRect ? c.roundRect(80, 200, 130, 100, 16) : c.rect(80, 200, 130, 100)); c.fill();
-      c.fillStyle = '#00f2fe'; c.font = '800 54px "Space Grotesk", sans-serif'; c.fillText('AURA', 80, 120);
-      c.fillStyle = '#fff'; c.font = '500 52px "Space Grotesk", monospace'; c.fillText('••••  ••••  ••••  0000', 80, 430);
-      c.font = '700 36px "Plus Jakarta Sans", sans-serif'; c.fillText('TITANIUM', 80, 570);
-      const tex = new THREE.CanvasTexture(cv);
-
-      const metal = () => new THREE.MeshPhysicalMaterial({ color: 0x051329, emissive: 0x021733, metalness: .9, roughness: .15, clearcoat: 1, clearcoatRoughness: .1 });
-      const face = new THREE.MeshPhysicalMaterial({ map: tex, metalness: .6, roughness: .2, clearcoat: 1, clearcoatRoughness: .1 });
-      const card = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, .08), [metal(), metal(), metal(), metal(), face, metal()]);
-      scene.add(card);
-      const l1 = new THREE.PointLight(0x00f2fe, 3, 20); l1.position.set(3, 3, 3); scene.add(l1);
-      const l2 = new THREE.PointLight(0x7000ff, 3, 20); l2.position.set(-3, -2, 2); scene.add(l2);
-      scene.add(new THREE.AmbientLight(0xffffff, .8));
-
-      const base = reduceMotion ? 0 : .007;
-      let dragging = false, lastX = 0, vel = base, spin = .35;
-      container.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; container.setPointerCapture(e.pointerId); });
-      container.addEventListener('pointermove', e => { if (!dragging) return; vel = (e.clientX - lastX) * .01; spin += vel; lastX = e.clientX; });
-      const end = () => { dragging = false; };
-      container.addEventListener('pointerup', end); container.addEventListener('pointercancel', end);
-      addEventListener('resize', () => { camera.aspect = W() / H(); camera.updateProjectionMatrix(); renderer.setSize(W(), H()); });
-
-      (function loop() {
-        requestAnimationFrame(loop);
-        if (!dragging) { vel += (base - vel) * .03; spin += vel; }
-        card.rotation.y = spin;
-        card.rotation.x = reduceMotion ? .1 : Math.sin(Date.now() * .001) * .15;
-        renderer.render(scene, camera);
-      })();
-    } catch (e) {
-      container.innerHTML = '<p class="text-xs text-slate-400 p-6">Cartão 3D indisponível neste navegador.</p>';
-    }
   })();
   </script>
   <script>
