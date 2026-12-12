@@ -316,6 +316,7 @@
         <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-wallet mr-2 text-teal-300" aria-hidden="true"></i>Conta corrente</h3>
         <p id="acct-checking-bal" class="text-3xl font-extrabold text-white font-num mt-2">—</p>
         <p id="acct-checking-sub" class="text-xs text-slate-400 mt-1"></p>
+        <p id="acct-checking-bank" class="text-xs text-slate-200 mt-1"></p>
         <form data-fix="checking" class="mt-3 flex gap-2 items-center">
           <label class="sr-only" for="fix-checking">Saldo real da conta corrente no banco</label>
           <input id="fix-checking" inputmode="decimal" autocomplete="off" placeholder="Saldo real no banco" class="fix-input min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white font-num">
@@ -326,6 +327,7 @@
         <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-piggy-bank mr-2 text-violet-300" aria-hidden="true"></i>Poupança</h3>
         <p id="acct-savings-bal" class="text-3xl font-extrabold text-white font-num mt-2">—</p>
         <p id="acct-savings-sub" class="text-xs text-slate-400 mt-1"></p>
+        <p id="acct-savings-bank" class="text-xs text-slate-200 mt-1"></p>
         <form data-fix="savings" class="mt-3 flex gap-2 items-center">
           <label class="sr-only" for="fix-savings">Saldo real da poupança no banco</label>
           <input id="fix-savings" inputmode="decimal" autocomplete="off" placeholder="Saldo real no banco" class="fix-input min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white font-num">
@@ -1611,7 +1613,7 @@
     // ---- SIMPLEFIN ----
     const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
     const SF_EVERY = 7200e3;
-    const sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
+    const sfBankKey = 'aura-sf-bal', sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
     let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0;
     const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
@@ -1689,6 +1691,17 @@
       } catch (er) { sfSay('Sem conexão com o servidor.'); }
     });
     const sfHora = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    // mostra, em cada conta, o que o banco informou na última consulta: saldo atual, disponível e a diferença (pendências)
+    function sfBankLines() {
+      let bb = {}; try { bb = JSON.parse(lsGet(sfBankKey)) || {}; } catch (e) {}
+      for (const [k, id] of [['checking', 'acct-checking-bank'], ['savings', 'acct-savings-bank']]) {
+        const b = bb[k], el = $(id); if (!el) continue;
+        if (!b || !isFinite(b.bal)) { el.textContent = ''; continue; }
+        const hh = new Date(b.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const diff = b.avail == null ? 0 : Math.round((b.avail - b.bal) * 100) / 100;
+        el.textContent = `Banco (${hh}): atual ${fmt(b.bal)}` + (b.avail == null ? '' : ` · disponível ${fmt(b.avail)}`) + (diff ? ` · pendências ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}` : '');
+      }
+    }
     function sfLastLabel() { const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
     // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
     async function sfRun(auto) {
@@ -1710,6 +1723,8 @@
           importText(sfCsv(a), m[a.id]);
           notes.push(`${ACCT[m[a.id]]}: +${state.txs.length - before} lançamentos, saldo ${a.balance}`);
         }
+        const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
+        lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
         lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
         sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
@@ -1733,6 +1748,7 @@
         sfSay(r.ok ? 'Senha trocada. Use a nova no próximo login.' : (r.data.msg || r.data.error_description || 'Não consegui trocar a senha.'));
       } catch (er) { sfSay('Sem conexão com o servidor.'); }
     });
+    sfBankLines();
     $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
     $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
     setInterval(sfTick, 60e3); document.addEventListener('visibilitychange', sfTick);
