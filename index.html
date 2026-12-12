@@ -68,6 +68,7 @@
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <input id="file" type="file" accept=".csv,.ofx,.qfx,.qbo,text/csv" class="hidden" aria-label="Importar extrato CSV, OFX, QFX ou QBO do Bank of America">
+        <button id="btn-bank" class="btn-aura px-4 py-2.5 rounded-xl text-sm font-extrabold min-h-[44px]">Banco (SimpleFIN)</button>
         <button id="btn-import" class="btn-ghost px-4 py-2.5 rounded-xl text-sm font-bold text-slate-100 flex items-center gap-2" aria-label="Importar extrato do Bank of America">
           <i class="fa-solid fa-file-import" aria-hidden="true"></i> <span class="hidden sm:inline">Importar extrato do BofA</span><span class="sm:hidden">Importar</span>
         </button>
@@ -1349,6 +1350,9 @@
         sfSay('Atualizado. ' + notes.join(' · ') + '.' + errs);
       } catch (e) { sfSay('Sem conexão com o servidor.'); }
     });
+    const sfOpen = () => { $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
+    $('btn-bank').addEventListener('click', sfOpen);
+    if (location.hash === '#banco') sfOpen();
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
     if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; } };
     // ---- /SIMPLEFIN ----
