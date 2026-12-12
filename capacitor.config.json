@@ -1,0 +1,11 @@
+{
+  "appId": "com.rudney.aura",
+  "appName": "AURA",
+  "webDir": "www",
+  "server": {
+    "url": "https://rudneycamp.github.io/aura-financas/",
+    "cleartext": false,
+    "allowNavigation": ["rudneycamp.github.io", "*.supabase.co"]
+  },
+  "android": { "allowMixedContent": false }
+}
