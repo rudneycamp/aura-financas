@@ -1699,8 +1699,14 @@
         if (!b || !isFinite(b.bal)) { el.textContent = ''; continue; }
         const hh = new Date(b.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         const diff = b.avail == null ? 0 : Math.round((b.avail - b.bal) * 100) / 100;
-        el.textContent = `Banco (${hh}): atual ${fmt(b.bal)}` + (b.avail == null ? '' : ` · disponível ${fmt(b.avail)}`) + (diff ? ` · pendências ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}` : '');
+        el.textContent = `Banco (${hh}): atual ${fmt(b.bal)}` + (b.avail == null ? '' : ` · disponível ${fmt(b.avail)}`) + (diff ? ` · pendências ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} (o app usa o disponível)` : '');
       }
+    }
+    // o banco mostra em destaque o saldo DISPONÍVEL (já com depósitos liberados e compras pendentes): o app passa a usar esse número
+    function sfUseAvail(acct, v) {
+      const L = acct === 'savings' ? state.sav : state;
+      L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct))); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
+      save(); render();
     }
     function sfLastLabel() { const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
     // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
@@ -1721,6 +1727,7 @@
         for (const a of chosen) {
           const before = state.txs.length;
           importText(sfCsv(a), m[a.id]);
+          const av = parseFloat(a['available-balance']); if (isFinite(av)) sfUseAvail(m[a.id], av);
           notes.push(`${ACCT[m[a.id]]}: +${state.txs.length - before} lançamentos, saldo ${a.balance}`);
         }
         const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
