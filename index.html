@@ -207,8 +207,17 @@
             <button id="sf-sync" class="btn-aura px-4 py-2 rounded-xl text-sm font-extrabold min-h-[44px]">Atualizar do banco</button>
             <button id="sf-out" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-300 min-h-[44px]">Sair</button>
           </div>
-          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 1 hora (com esta página aberta)</label>
+          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 2 horas (com esta página aberta)</label>
           <p id="sf-last" class="text-xs text-slate-300"></p>
+          <details class="rounded-xl border border-white/10 px-3 py-2">
+            <summary class="text-sm text-slate-200 cursor-pointer min-h-[44px] flex items-center">Trocar a senha do login</summary>
+            <form id="sf-newpass" class="flex gap-2 flex-wrap mt-2">
+              <label class="sr-only" for="sf-np">Nova senha</label>
+              <input id="sf-np" type="password" minlength="8" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+              <button class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Salvar senha</button>
+            </form>
+            <p class="text-xs text-slate-300 mt-1">Esta conta também é a do Family Hub: a senha nova vale nos dois.</p>
+          </details>
           <div id="sf-map" class="space-y-2"></div>
         </div>
         <p id="sf-status" class="text-xs text-slate-300 mt-3" role="status"></p>
@@ -1282,7 +1291,7 @@
 
     // ---- SIMPLEFIN ----
     const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
-    const SF_EVERY = 3600e3;
+    const SF_EVERY = 7200e3;
     const sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
     let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0;
     const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1292,10 +1301,10 @@
     const sfLastTime = () => +lsGet(sfLastKey) || 0;
     const sfDevOpen = on => { $('sf-dev').open = on; };
     const sfSay = t => { $('sf-status').textContent = t; };
-    async function sfPost(path, body, auth) {
+    async function sfPost(path, body, auth, method = 'POST') {
       const headers = { apikey: SF.key, 'Content-Type': 'application/json' };
       if (auth) headers.Authorization = 'Bearer ' + sfSess;
-      const r = await fetch(`${SF.url}/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const r = await fetch(`${SF.url}/${path}`, { method, headers, body: JSON.stringify(body) });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     }
     const sfAuth = (path, body) => sfPost('auth/v1/' + path, body, false);
@@ -1361,7 +1370,7 @@
       } catch (er) { sfSay('Sem conexão com o servidor.'); }
     });
     const sfHora = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    function sfLastLabel() { const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 1 hora' : '') : ''; }
+    function sfLastLabel() { const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
     // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
     async function sfRun(auto) {
       if (sfBusy) return; sfBusy = true;
@@ -1372,7 +1381,7 @@
         if (auto) body.start = Math.floor(Date.now() / 1000) - 14 * 86400; else if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
         const r = await sfCall(body);
         if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); }
-        if (!r.ok) { sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + 2 * SF_EVERY; return; }
+        if (!r.ok) { sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + SF_EVERY; return; }
         sfAccounts = r.data.accounts || []; sfRenderMap();
         const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
         if (!chosen.length) { sfSay(`Encontrei ${sfAccounts.length} conta(s). Escolha acima qual é a corrente e qual é a poupança e toque em Atualizar de novo.`); return; }
@@ -1388,13 +1397,23 @@
       } catch (e) { sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; }
     }
     $('sf-sync').addEventListener('click', () => sfRun(false));
-    // a cada minuto confere se já passou 1 hora (resiste a aba em segundo plano); também ao voltar para a aba
+    // a cada minuto confere se já passou 2 horas (resiste a aba em segundo plano); também ao voltar para a aba
     function sfTick() {
       if (document.hidden || !sfRef || lsGet(sfAutoKey) === '0' || Date.now() < sfPause) return;
       if (!Object.keys(sfLoadMap()).length || Date.now() - sfLastTime() < SF_EVERY - 5000) return;
       sfRun(true);
     }
     sfDevOpen(lsGet(sfConnKey) !== '1');
+    $('sf-newpass').addEventListener('submit', async e => {
+      e.preventDefault(); const pw = $('sf-np').value;
+      if (pw.length < 8) { sfSay('A senha nova precisa de pelo menos 8 caracteres.'); return; }
+      try {
+        if (!(await sfFresh())) { sfSay('Sessão expirada. Entre de novo.'); return; }
+        const r = await sfPost('auth/v1/user', { password: pw }, true, 'PUT');
+        $('sf-np').value = '';
+        sfSay(r.ok ? 'Senha trocada. Use a nova no próximo login.' : (r.data.msg || r.data.error_description || 'Não consegui trocar a senha.'));
+      } catch (er) { sfSay('Sem conexão com o servidor.'); }
+    });
     $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
     $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
     setInterval(sfTick, 60e3); document.addEventListener('visibilitychange', sfTick);
