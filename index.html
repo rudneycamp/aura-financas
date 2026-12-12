@@ -171,7 +171,7 @@
     </section>
 
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <div class="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div class="lg:col-span-7 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-6">
 
         <div class="sm:col-span-2 pt-2 min-w-0">
           <h2 id="now-title" class="text-sm text-slate-300">Você tem agora</h2>
@@ -203,6 +203,32 @@
           <p id="rate-sub" class="text-xs mt-2 font-bold"></p>
         </div>
       </div>
+
+      <aside id="zelle-sec" class="lg:col-span-5 min-w-0 glass-sexy p-5" aria-labelledby="zelle-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="zelle-title" class="text-lg font-extrabold text-white">Zelle entrando</h2>
+          <span id="zelle-upd" class="text-xs text-slate-300"></span>
+        </div>
+        <p id="zelle-empty" class="hidden text-sm text-slate-300 mt-3">Nenhum Zelle recebido ainda</p>
+        <div id="zelle-body" class="mt-3 min-w-0">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <p id="zelle-mon-l" class="text-xs text-slate-300">No mês</p>
+              <p id="zelle-mon" class="font-num font-extrabold text-white text-xl break-words">—</p>
+              <p id="zelle-mon-n" class="text-xs text-slate-300"></p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs text-slate-300">Últimos 30 dias</p>
+              <p id="zelle-30" class="font-num font-extrabold text-white text-xl break-words">—</p>
+              <p id="zelle-30-n" class="text-xs text-slate-300"></p>
+            </div>
+          </div>
+          <p id="zelle-last" class="text-sm text-slate-200 mt-3 break-words"></p>
+          <div class="relative h-56 w-full mt-3"><canvas id="zelleChart" role="img" aria-label="Gráfico do Zelle recebido por dia nos últimos 30 dias"></canvas></div>
+          <h3 class="text-sm font-semibold text-slate-300 mt-4">Últimos 5 Zelle recebidos</h3>
+          <ul id="zelle-list" class="mt-1 divide-y divide-slate-800"></ul>
+        </div>
+      </aside>
 
     </section>
 
@@ -942,6 +968,7 @@
 
       renderAcctPanel(d);
       updateChart(d);
+      renderZelle(d);
       // ---- RESUMO ----
       renderResumo(d);
       // ---- /RESUMO ----
@@ -1033,6 +1060,72 @@
       $('chart-table').innerHTML = cm.length ? `<table class="w-full text-sm text-left"><thead><tr class="text-slate-300"><th class="py-1 pr-4">Mês</th><th class="py-1 pr-4">Receitas</th><th class="py-1">Gastos</th></tr></thead><tbody>${
         cm.map(c => `<tr class="text-slate-200"><td class="py-1 pr-4">${esc(monthLabel(c.m))}</td><td class="py-1 pr-4 font-num">${fmt(c.inc)}</td><td class="py-1 font-num">${fmt(c.out)}</td></tr>`).join('')}</tbody></table>` : '<p class="text-sm text-slate-400">Sem dados ainda.</p>';
       $('sexyChart').setAttribute('aria-label', `Receitas e gastos, últimos ${cm.length} meses`);
+    }
+
+    // ---------- ZELLE ENTRANDO ----------
+    const ZELLE_RE = /zelle payment from/i;
+    let zelleChart = null;
+    const zelleName = t => { const c = cleanDesc(t.desc); return c.split(' — ')[1] || 'pessoa não identificada'; };
+    const zelleAgo = (iso, today) => {
+      const [y, m, dd] = iso.split('-').map(Number), [ty, tm, td] = today.split('-').map(Number);
+      const n = Math.round((new Date(ty, tm - 1, td) - new Date(y, m - 1, dd)) / 864e5);
+      if (n <= 0) return 'hoje'; if (n === 1) return 'ontem';
+      if (n < 60) return `há ${n} dias`; return `há ${Math.floor(n / 30)} meses`;
+    };
+    const dmy = iso => iso.slice(8) + '/' + iso.slice(5, 7);
+    const zelleCount = n => n === 1 ? '1 pagamento' : n + ' pagamentos';
+    const isZelleIn = t => t.amount > 0 && t.cat !== 'transfer' && ZELLE_RE.test(t.desc || '') && !/online banking transfer/i.test(t.desc);
+    function byNewest(a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.id - a.id;
+    }
+    function renderZelle(d) {
+      d = d || derive();
+      const now = new Date(), today = isoDate(now);
+      const all = state.txs.filter(isZelleIn).sort(byNewest);
+      let last = 0; try { last = +localStorage.getItem('aura-sf-last') || 0; } catch (e) {}
+      const lastAt = new Date(last);
+      $('zelle-upd').textContent = last ? 'Atualizado às ' + pad(lastAt.getHours()) + ':' + pad(lastAt.getMinutes()) : '';
+      if (zelleChart) { zelleChart.destroy(); zelleChart = null; }
+      $('zelle-empty').classList.toggle('hidden', all.length > 0);
+      $('zelle-body').classList.toggle('hidden', !all.length);
+      if (!all.length) return;
+
+      const days = [...Array(30)].map((_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + i)));
+      const win = all.filter(t => t.date >= days[0] && t.date <= today);
+      const mon = all.filter(t => monthOf(t) === d.cur);
+      const winTotal = fmt(sv(win.map(t => t.amount)));
+      const perDay = days.map(k => sv(win.filter(t => t.date === k).map(t => t.amount)));
+      let acc = 0; const cum = perDay.map(v => (acc = r2(acc + v)));
+
+      $('zelle-mon-l').textContent = 'Em ' + monthLabel(d.cur);
+      $('zelle-mon').textContent = fmt(sv(mon.map(t => t.amount)));
+      $('zelle-mon-n').textContent = zelleCount(mon.length);
+      $('zelle-30').textContent = winTotal;
+      $('zelle-30-n').textContent = zelleCount(win.length);
+      const newest = all[0];
+      $('zelle-last').textContent = `Último recebido: ${zelleName(newest)}, ${fmt(newest.amount)}, ${zelleAgo(newest.date, today)}`;
+      $('zelle-list').innerHTML = all.slice(0, 5).map(t => `<li class="py-2 flex items-baseline justify-between gap-3 text-sm"><span class="min-w-0 break-words text-slate-200">${esc(zelleName(t))} <span class="text-xs text-slate-300">${esc(dmy(t.date))}</span></span><span class="font-num font-bold text-emerald-400 shrink-0">+ ${esc(fmt(t.amount))}</span></li>`).join('');
+      $('zelleChart').setAttribute('aria-label', `Zelle recebido por dia nos últimos 30 dias: ${winTotal} em ${win.length} pagamento(s). A lista abaixo traz os 5 mais recentes.`);
+
+      try {
+        const grid = { color: 'rgba(255,255,255,.06)' };
+        const moneyTicks = { color: '#94a3b8', callback: v => fmtShort(v), maxTicksLimit: 5 };
+        zelleChart = new Chart($('zelleChart').getContext('2d'), {
+          data: { labels: days.map(dmy), datasets: [
+            { type: 'bar', label: 'Recebido no dia', data: perDay, backgroundColor: 'rgba(31,176,159,.55)', borderColor: '#1fb09f', borderWidth: 1, yAxisID: 'y', order: 2 },
+            { type: 'line', label: 'Acumulado', data: cum, borderColor: '#9b8afb', backgroundColor: 'transparent', borderDash: [6, 4], borderWidth: 2, tension: 0, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y1', order: 1 }
+          ] },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: reduceMotion ? false : undefined, interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { align: 'start', labels: { padding: 14, color: '#cbd5e1', usePointStyle: true, font: { family: 'Plus Jakarta Sans', weight: '600' } } },
+              tooltip: { backgroundColor: '#0a1428', borderColor: 'rgba(255,255,255,.2)', borderWidth: 1, padding: 12, callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+            scales: { x: { grid, ticks: { color: '#94a3b8', maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } },
+              y: { beginAtZero: true, min: 0, grid, ticks: { ...moneyTicks } },
+              y1: { position: 'right', beginAtZero: true, min: 0, grid: { drawOnChartArea: false }, ticks: { ...moneyTicks } } }
+          }
+        });
+      } catch (e) { zelleChart = null; }
     }
 
     // ---- RESUMO ----
@@ -1720,7 +1813,7 @@
         }
         const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
         lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
-        lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel();
+        lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
         sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
       } catch (e) { sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; }
