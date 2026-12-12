@@ -192,17 +192,23 @@
           <button id="sf-signup" type="button" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Criar login</button></div>
         </form>
         <div id="sf-app" class="hidden mt-4 space-y-3">
-          <form id="sf-connect" class="flex gap-2 flex-wrap">
+          <details id="sf-dev" class="rounded-xl border border-white/10 px-3 py-2">
+            <summary class="text-sm text-slate-200 cursor-pointer min-h-[44px] flex items-center">Desenvolvedor: gerar ou trocar o token do banco</summary>
+            <p class="text-xs text-slate-300 mt-1">Só precisa disto na primeira vez, ou se o SimpleFIN pedir uma conexão nova. Gere o Setup Token em bridge.simplefin.org/simplefin/create e cole abaixo.</p>
+          <form id="sf-connect" class="flex gap-2 flex-wrap mt-2">
             <label class="sr-only" for="sf-token">Setup Token do SimpleFIN</label>
             <input id="sf-token" type="password" autocomplete="off" placeholder="Setup Token do SimpleFIN (uso único)" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
             <button class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Conectar</button>
           </form>
+          </details>
           <div class="flex gap-2 items-center flex-wrap">
             <label for="sf-since" class="text-xs text-slate-300">Buscar desde</label>
             <input id="sf-since" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
             <button id="sf-sync" class="btn-aura px-4 py-2 rounded-xl text-sm font-extrabold min-h-[44px]">Atualizar do banco</button>
             <button id="sf-out" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-300 min-h-[44px]">Sair</button>
           </div>
+          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 1 hora (com esta página aberta)</label>
+          <p id="sf-last" class="text-xs text-slate-300"></p>
           <div id="sf-map" class="space-y-2"></div>
         </div>
         <p id="sf-status" class="text-xs text-slate-300 mt-3" role="status"></p>
@@ -1276,7 +1282,12 @@
 
     // ---- SIMPLEFIN ----
     const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
-    let sfSess = null, sfAccounts = [];
+    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0;
+    const sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', SF_EVERY = 3600e3;
+    const sfConnKey = 'aura-sf-conn';
+    const sfDevOpen = on => { $('sf-dev').open = on; };
+    const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
     const sfMapKey = 'aura-sf-map';
     const sfLoadMap = () => { try { return JSON.parse(localStorage.getItem(sfMapKey)) || {}; } catch (e) { return {}; } };
     const sfSaveMap = m => { try { localStorage.setItem(sfMapKey, JSON.stringify(m)); } catch (e) {} };
@@ -1288,6 +1299,19 @@
     async function sfCall(body) {
       const r = await fetch(`${SF.url}/functions/v1/simplefin`, { method: 'POST', headers: { apikey: SF.key, Authorization: 'Bearer ' + sfSess, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+    }
+    // guarda só o token de renovação (nunca a senha); o de acesso vive na memória e é renovado quando vence
+    function sfSet(d) { sfSess = d.access_token; sfExp = Date.now() + (d.expires_in || 3600) * 1000 - 60000; if (d.refresh_token) { sfRef = d.refresh_token; lsSet(sfSessKey, sfRef); } }
+    function sfForget() { sfSess = null; sfRef = null; sfExp = 0; lsSet(sfSessKey, null); }
+    async function sfFresh() {
+      if (sfSess && Date.now() < sfExp) return true;
+      if (!sfRef) return false;
+      try {
+        const r = await sfAuth('token?grant_type=refresh_token', { refresh_token: sfRef });
+        if (r.ok && r.data.access_token) { sfSet(r.data); return true; }
+        if (r.data && (r.data.error_code || r.data.error)) sfForget();
+      } catch (e) { /* sem rede: tenta de novo na próxima hora */ }
+      return false;
     }
     const sfShow = on => { $('sf-login').classList.toggle('hidden', on); $('sf-app').classList.toggle('hidden', !on); };
     // monta um extrato no formato do BofA (resumo + lançamentos) para reaproveitar importText: dedupe, conferência e desfazer
@@ -1316,27 +1340,35 @@
         $('sf-pass').value = '';
         if (!r.ok) { sfSay(r.data.msg || r.data.error_description || 'Não deu certo. Confira o e-mail e a senha.'); return; }
         if (signup && !r.data.access_token) { sfSay('Login criado. Abra o e-mail de confirmação do Supabase, confirme e depois toque em Entrar.'); return; }
-        sfSess = r.data.access_token; sfShow(true); sfSay('Conectado ao seu login.');
+        sfSet(r.data); sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.');
       } catch (e) { sfSay('Sem conexão com o servidor.'); }
     }
     $('sf-login').addEventListener('submit', e => { e.preventDefault(); sfEnter(false); });
     $('sf-signup').addEventListener('click', () => sfEnter(true));
-    $('sf-out').addEventListener('click', () => { sfSess = null; sfAccounts = []; sfShow(false); sfSay('Você saiu.'); });
+    $('sf-out').addEventListener('click', () => { sfForget(); sfAccounts = []; sfShow(false); sfSay('Você saiu.'); });
     $('sf-connect').addEventListener('submit', async e => {
       e.preventDefault(); const token = $('sf-token').value.trim(); if (!token) return;
       sfSay('Conectando ao SimpleFIN...');
       try {
         const r = await sfCall({ action: 'connect', token });
         $('sf-token').value = '';
+        if (r.ok) { lsSet(sfConnKey, '1'); sfDevOpen(false); }
         sfSay(r.ok ? 'SimpleFIN conectado. Toque em "Atualizar do banco".' : (r.data.error || 'Não consegui conectar.') + ' Se o token já foi usado, gere outro no SimpleFIN.');
       } catch (er) { sfSay('Sem conexão com o servidor.'); }
     });
-    $('sf-sync').addEventListener('click', async () => {
-      const since = $('sf-since').value; sfSay('Buscando no banco...');
-      const body = { action: 'sync' }; if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
+    const sfHora = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    function sfLastLabel() { const t = +lsGet(sfLastKey) || 0; $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 1 hora' : '') : ''; }
+    // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
+    async function sfRun(auto) {
+      if (sfBusy) return; sfBusy = true;
       try {
+        if (!(await sfFresh())) { if (!sfRef) sfShow(false); sfSay('Sessão expirada. Entre de novo para atualizar.'); return; }
+        const since = $('sf-since').value; if (!auto) sfSay('Buscando no banco...');
+        const body = { action: 'sync' };
+        if (auto) body.start = Math.floor(Date.now() / 1000) - 14 * 86400; else if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
         const r = await sfCall(body);
-        if (!r.ok) { sfSay(r.data.error || 'Não consegui buscar.'); return; }
+        if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); }
+        if (!r.ok) { sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + 2 * SF_EVERY; return; }
         sfAccounts = r.data.accounts || []; sfRenderMap();
         const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
         if (!chosen.length) { sfSay(`Encontrei ${sfAccounts.length} conta(s). Escolha acima qual é a corrente e qual é a poupança e toque em Atualizar de novo.`); return; }
@@ -1346,15 +1378,30 @@
           importText(sfCsv(a), m[a.id]);
           notes.push(`${ACCT[m[a.id]]}: +${state.txs.length - before} lançamentos, saldo ${a.balance}`);
         }
+        lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
-        sfSay('Atualizado. ' + notes.join(' · ') + '.' + errs);
-      } catch (e) { sfSay('Sem conexão com o servidor.'); }
-    });
+        sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
+      } catch (e) { sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; }
+    }
+    $('sf-sync').addEventListener('click', () => sfRun(false));
+    // a cada minuto confere se já passou 1 hora (resiste a aba em segundo plano); também ao voltar para a aba
+    function sfTick() {
+      if (document.hidden || !sfRef || lsGet(sfAutoKey) === '0' || Date.now() < sfPause) return;
+      if (!Object.keys(sfLoadMap()).length || Date.now() - (+lsGet(sfLastKey) || 0) < SF_EVERY - 5000) return;
+      sfRun(true);
+    }
+    sfDevOpen(lsGet(sfConnKey) !== '1');
+    $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
+    $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
+    setInterval(sfTick, 60e3); document.addEventListener('visibilitychange', sfTick);
+    // volta logado se já entrou antes neste aparelho
+    sfRef = lsGet(sfSessKey);
+    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfTick(); } });
     const sfOpen = () => { $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
     $('btn-bank').addEventListener('click', sfOpen);
     if (location.hash === '#banco') sfOpen();
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
-    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; } };
+    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
     // ---- /SIMPLEFIN ----
     if (location.hash === '#test') window.__aura = { parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, setMonth: m => { viewMonth = m; render(); } };
 
