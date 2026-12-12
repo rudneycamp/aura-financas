@@ -572,7 +572,7 @@
     // ---------- DERIVADOS ----------
     const ACCT = { checking: 'Conta corrente', savings: 'Poupança', card: 'Cartão' };
     const acctOf = t => t.acct || (t.card && t.src === 'boa' ? 'card' : 'checking');
-    const isReal = t => t.cat !== 'transfer' && acctOf(t) !== 'savings';   // a poupança não entra em gastos nem receitas
+    const isReal = t => t.cat !== 'transfer';   // corrente e poupança entram em receitas e gastos (transferências entre elas ficam de fora)
     const inBalance = t => acctOf(t) === 'checking';                       // compras do CSV do cartão não mexem no saldo da conta corrente
     const acctSum = a => sum(state.txs.filter(t => acctOf(t) === a));
     const realTxsIn = m => state.txs.filter(t => monthOf(t) === m && isReal(t));
@@ -909,7 +909,7 @@
         <li class="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
           <div class="min-w-0"><p class="text-slate-100 truncate" title="${esc(t.desc)}" data-orig="${esc(t.desc)}">${esc(cleanDesc(t.desc))}</p><p class="text-xs text-slate-400">${t.date.split('-').reverse().join('/')}${t.src === 'boa' ? ' · BofA' : ''} · ${ACCT[acctOf(t)]}</p></div>
           <div class="flex items-center gap-3 shrink-0">
-            <select data-cat="${t.id}" class="field !py-1 !px-2 !w-auto text-xs" aria-label="Categoria de ${esc(t.desc)}">
+            <select data-cat="${t.id}" class="field !py-1 !px-2 !w-auto text-xs" style="max-width:8.5rem;text-overflow:ellipsis" aria-label="Categoria de ${esc(t.desc)}">
               ${Object.entries(ALL_CATS).map(([k, l]) => `<option value="${k}" ${k === t.cat ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
             <span class="font-num font-bold whitespace-nowrap ${t.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.amount >= 0 ? '+' : '-'} ${fmt(Math.abs(t.amount))}</span>
