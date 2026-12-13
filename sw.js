@@ -1,7 +1,7 @@
 /* AURA Titanium — service worker. Só intercepta GET de mesma origem.
    HTML: rede primeiro (sempre a versão nova quando online), cache como reserva offline.
    Ícones/manifest: cache primeiro. Tudo de outras origens (Supabase, SimpleFIN, CDNs) passa direto. */
-const VERSION = 'aura-v11';
+const VERSION = 'aura-v12';
 const STATIC = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const isStatic = u => STATIC.some(f => u.pathname.endsWith('/' + f));
 

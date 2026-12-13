@@ -1845,7 +1845,7 @@
         $('sf-pass').value = '';
         if (!r.ok) { sfSay(r.data.msg || r.data.error_description || 'Não deu certo. Confira o e-mail e a senha.'); return; }
         if (signup && !r.data.access_token) { sfSay('Login criado. Abra o e-mail de confirmação do Supabase, confirme e depois toque em Entrar.'); return; }
-        sfSet(r.data); sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.');
+        sfSet(r.data); sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.'); sfProbe();
       } catch (e) { sfSay('Sem conexão com o servidor.'); }
     }
     $('sf-login').addEventListener('submit', e => { e.preventDefault(); sfEnter(false); });
@@ -1908,6 +1908,23 @@
         sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
       } catch (e) { sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; }
     }
+    // aparelho novo (ex.: celular): a conexão do SimpleFIN fica guardada no servidor, então basta entrar; testa uma consulta curta, esconde o campo do token e identifica as contas pelo nome
+    async function sfProbe() {
+      if (lsGet(sfConnKey) === '1' || sfBusy) return;
+      try {
+        if (!(await sfFresh())) return;
+        const r = await sfCall({ action: 'sync', start: Math.floor(Date.now() / 1000) - 86400 });
+        if (r.status === 409) { sfDevOpen(true); return; }
+        if (!r.ok) return;
+        lsSet(sfConnKey, '1'); sfDevOpen(false); sfAccounts = r.data.accounts || [];
+        const m = sfLoadMap();
+        if (!Object.keys(m).length) {
+          for (const a of sfAccounts) { const n = ((a.org && a.org.name || '') + ' ' + (a.name || '')).toLowerCase(); if (/sav|poup/.test(n)) m[a.id] = 'savings'; else if (/chk|check|advantage|corrente|adv /.test(n)) m[a.id] = 'checking'; }
+          sfSaveMap(m);
+        }
+        sfRenderMap(); sfRun(false);
+      } catch (e) {}
+    }
     $('sf-sync').addEventListener('click', () => sfRun(false));
     // a cada minuto confere se já passou 2 horas (resiste a aba em segundo plano); também ao voltar para a aba
     function sfTick() {
@@ -1932,7 +1949,7 @@
     setInterval(sfTick, 60e3); document.addEventListener('visibilitychange', sfTick);
     // volta logado se já entrou antes neste aparelho
     sfRef = lsGet(sfSessKey);
-    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfTick(); } });
+    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfProbe(); sfTick(); } });
     const sfOpen = () => { $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
     $('btn-bank').addEventListener('click', sfOpen);
     if (location.hash === '#banco') sfOpen();
