@@ -191,6 +191,7 @@
       .aba-chip:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
       /* só a aba escolhida aparece; !important vence classes utilitárias (grid/flex) do Tailwind */
       main[data-aba-ativa="zelle"] [data-aba]:not([data-aba~="zelle"]),
+      main[data-aba-ativa="venc"] [data-aba]:not([data-aba~="venc"]),
       main[data-aba-ativa="palavras"] [data-aba]:not([data-aba~="palavras"]),
       main[data-aba-ativa="parc"] [data-aba]:not([data-aba~="parc"]),
       main[data-aba-ativa="contas"] [data-aba]:not([data-aba~="contas"]),
@@ -287,6 +288,27 @@
       .rr-row { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; border-top: 0; }
       .rr-v { font-size: 2rem; }
     }
+    /* ===== Vencimentos (todas as larguras) ===== */
+    #venc .vc-total { font-size: .875rem; font-weight: 600; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+    #venc ul { list-style: none; margin: 0; padding: 0; }
+    #venc .vc-item { border-top: 1px solid rgba(255,255,255,.08); }
+    #venc .vc-btn { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; color: #f1f5f9; background: none; border: 0; cursor: pointer; }
+    #venc .vc-btn:focus-visible, #venc summary:focus-visible, #venc .vc-act:focus-visible, #venc .vc-in:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+    #venc .vc-d { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f5f9; }
+    #venc .vc-n { display: block; font-size: .9375rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #venc .vc-s { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; font-size: .75rem; font-weight: 600; color: #94a3b8; }
+    #venc .vc-chip { padding: 0 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: #e2e8f0; line-height: 1.5; white-space: nowrap; }
+    #venc .vc-chip.is-hoje { border-color: #2dd4bf; color: #5eead4; }
+    #venc .vc-chip.is-late { border-color: #f59e0b; color: #fcd34d; }
+    #venc .vc-v { font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+    #venc .vc-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; }
+    #venc .vc-edit[hidden] { display: none; }
+    #venc .vc-edit label { font-size: .8125rem; font-weight: 600; color: #cbd5e1; }
+    #venc .vc-in { width: 4.5rem; min-height: 44px; padding: 0 12px; border-radius: 12px; background: #0d1a33; border: 1px solid rgba(255,255,255,.2); color: #fff; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #venc .vc-act { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #f1f5f9; font-size: .875rem; font-weight: 600; cursor: pointer; }
+    #venc .vc-act.is-pri { background: #2dd4bf; border-color: #2dd4bf; color: #04121f; }
+    #venc summary { display: flex; align-items: center; min-height: 44px; border-top: 1px solid rgba(255,255,255,.08); font-size: .875rem; font-weight: 600; color: #cbd5e1; cursor: pointer; }
+    #venc .vc-err { flex-basis: 100%; font-size: .75rem; font-weight: 600; color: #fcd34d; }
   </style>
 </head>
 <body class="p-4 sm:p-6 lg:p-10">
@@ -335,7 +357,7 @@
     <section id="rr" class="hidden" aria-labelledby="rr-title">
       <h2 id="rr-title"></h2>
       <a class="rr-row" href="#aba=palavras" data-rr="palavras"><span class="rr-l">Entrou até agora</span><span class="rr-v" id="rr-in">—</span></a>
-      <a class="rr-row" href="#aba=parc" data-rr="parc"><span class="rr-l"><span id="rr-due-l">A pagar</span><small id="rr-due-s"></small></span><span class="rr-v" id="rr-due">—</span></a>
+      <a class="rr-row" href="#aba=venc" data-rr="venc"><span class="rr-l"><span id="rr-due-l">A pagar</span><small id="rr-due-s"></small></span><span class="rr-v" id="rr-due">—</span></a>
       <a class="rr-row" href="#aba=palavras" data-rr="palavras" id="rr-free-row"><span class="rr-l">Livre para gastar</span><span class="rr-v" id="rr-free">—</span></a>
     </section>
 
@@ -414,6 +436,14 @@
         </div>
       </aside>
 
+    </section>
+
+    <section id="venc" data-aba="venc" class="hidden glass-sexy p-6 xp min-w-0" aria-labelledby="venc-title">
+      <div>
+        <h2 id="venc-title">Vencimentos</h2>
+        <p id="venc-total" class="vc-total" aria-live="polite"></p>
+      </div>
+      <div id="venc-body"></div>
     </section>
 
     <section id="explain" data-aba="palavras" class="glass-sexy p-6 xp" aria-label="Seu mês em palavras">
@@ -809,6 +839,7 @@
       state.catv = CATV; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
     state.sav = { base: +(state.sav && state.sav.base) || 0, hasBalance: !!(state.sav && state.sav.hasBalance), balDate: (state.sav && state.sav.balDate) || '', stmtEnd: state.sav && state.sav.stmtEnd, stmtDate: (state.sav && state.sav.stmtDate) || '', fixed: !!(state.sav && state.sav.fixed) };
+    { const D = {}; if (state.dueDay && typeof state.dueDay === 'object' && !Array.isArray(state.dueDay)) for (const [k, v] of Object.entries(state.dueDay)) if (Number.isInteger(v) && v >= 1 && v <= 31) D[k] = v; state.dueDay = D; }   // dia ajustado à mão por conta (opcional; ausente em estados antigos)
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } };
 
     const fmt = v => v.toLocaleString(state.cur === 'USD' ? 'en-US' : 'pt-BR', { style: 'currency', currency: state.cur });
@@ -855,6 +886,68 @@
       return Object.values(g).filter(e => e.months.size >= (e.brand ? 2 : 3) && recent(e) && stable(e))
         .map(e => ({ name: e.last.desc, amount: -e.last.amount, paid: e.months.has(curMonth), next: nextCharge(e.last.date, e.months.has(curMonth), curMonth) }))
         .sort((a, b) => b.amount - a.amount).slice(0, 5);
+    }
+
+    // ---------- VENCIMENTOS ----------
+    // Contas mensais a partir dos lançamentos importados: seguro, parcela (BNPL), aluguel, assinatura, dívida recorrente e outras cobranças
+    // repetidas no mesmo dia do mês (±3 dias) em 2+ meses. Nada é inventado: sem repetição não há item.
+    const DUE_SKIP = ['alimentacao', 'gasolina', 'transporte', 'carros', 'roupas', 'amazon', 'saques', 'pessoas', 'compras', 'tarifas'];
+    const RENT_RE = /res ?prop|\brent\b|mortgage|apartment|\bhoa\b/i;
+    const DUE_KIND = { seguro: 'seguro', parcela: 'parcela', aluguel: 'aluguel', assinatura: 'assinatura', divida: 'dívida', conta: 'conta' };
+    const dayNum = t => +t.date.slice(8, 10);
+    const median = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n % 2 ? v[n >> 1] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2); };
+    const monthIdx = m => +m.slice(0, 4) * 12 + +m.slice(5) - 1;
+    const addDays = (iso, n) => isoDate(new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8) + n));
+    const dayDiff = (a, b) => Math.round((Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8)) - Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8))) / 864e5);
+    function dueIdentity(t) {   // [chave do grupo, tipo, nome curto] ou null se a cobrança não é candidata
+      const b = bnplName(t.desc);
+      if (b) return ['bnpl:' + b, 'parcela', b];
+      if (DEBT_RE.test(t.desc)) { const n = instName(t.desc); return ['debt:' + n, 'divida', n]; }
+      if (DUE_SKIP.includes(t.cat)) return null;
+      const k = subKey(t.desc); if (!k) return null;
+      const brand = t.desc.match(SUB_BRANDS);
+      let nome = brand ? (/anthropic|claude/i.test(brand[0]) ? 'Anthropic · Claude' : titleCase(brand[0].split('/')[0])) : subName(t.desc).replace(/\s*\(.*$/, '');
+      if (nome === nome.toUpperCase()) nome = titleCase(nome);
+      const kind = t.cat === 'seguros' ? 'seguro' : t.cat === 'moradia' && RENT_RE.test(t.desc) ? 'aluguel'
+        : SUB_BRANDS.test(t.desc) || t.cat === 'assinaturas' ? 'assinatura' : 'conta';
+      return [k, kind, nome];
+    }
+    function detectDues(todayIso) {
+      const txs = state.txs.filter(t => t.amount < 0 && isReal(t));
+      const newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      const thisM = todayIso.slice(0, 7), prevM = isoDate(new Date(+todayIso.slice(0, 4), +todayIso.slice(5, 7) - 2, 1)).slice(0, 7);
+      const groups = Object.create(null);
+      for (const t of txs) { const id = dueIdentity(t); if (id) (groups[id[0]] || (groups[id[0]] = { id, ts: [] })).ts.push(t); }
+      const out = [];
+      for (const g of Object.values(groups)) {
+        const [gk, kind, name] = g.id;
+        const byDay = g.ts.slice().sort((a, b) => dayNum(a) - dayNum(b));
+        const clusters = [];
+        for (const t of byDay) { const c = clusters[clusters.length - 1]; if (c && dayNum(t) - dayNum(c[0]) <= 6) c.push(t); else clusters.push([t]); }
+        for (const c of clusters) {
+          const months = [...new Set(c.map(monthOf))].sort();
+          if (months.length < 2 || months.some((m, i) => i && monthIdx(m) - monthIdx(months[i - 1]) > 2)) continue;   // mensal: nada de uma vez só nem de ano em ano
+          const last = c.reduce((a, t) => t.date >= a.date ? t : a);
+          if (dayDiff(newest, last.date) > 50) continue;   // parou de cobrar: não é mais conta ativa
+          const amts = c.map(t => -t.amount);
+          if (kind === 'conta' && Math.max(...amts) > Math.min(...amts) * 1.25) continue;   // só repetição estável vira conta genérica
+          const grp = ['parcela', 'divida'].includes(kind);
+          const amount = grp ? r2(-sum(c.filter(t => monthOf(t) === monthOf(last)))) : -last.amount;
+          const key = gk + (clusters.length > 1 ? '@' + median(c.map(dayNum)) : '');
+          const manual = state.dueDay && state.dueDay[key] || 0, day = manual || median(c.map(dayNum));
+          const paid = c.some(t => monthOf(t) === thisM), anyThis = g.ts.some(t => monthOf(t) === thisM);
+          const dim = (y, m) => new Date(y, m, 0).getDate();
+          let y = +todayIso.slice(0, 4), m = +todayIso.slice(5, 7), date = `${thisM}-${pad(Math.min(day, dim(y, m)))}`;
+          if (date < todayIso || paid) { m === 12 ? (y++, m = 1) : m++; date = `${y}-${pad(m)}-${pad(Math.min(day, dim(y, m)))}`; }
+          let late = false;   // só com confiança: 3+ meses, pagou no mês passado, dados já passam da data+3 e nada deste mês
+          if (!manual && months.length >= 3 && months.includes(prevM)) {
+            const exp = `${thisM}-${pad(Math.min(day, dim(+thisM.slice(0, 4), +thisM.slice(5))))}`;
+            if (exp < todayIso && !paid && !anyThis && newest >= addDays(exp, 3)) { late = true; date = exp; }
+          }
+          out.push({ key, name, kind, amount, day, date, est: months.length < 3 && !manual, manual: !!manual, late, days: dayDiff(date, todayIso), months: months.length });
+        }
+      }
+      return out.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
     }
 
     function totals(ts) {
@@ -1323,8 +1416,52 @@
       // ---- /RESUMO ----
       renderExplain(d, empty);
       renderParcelas(d, empty);
+      renderVenc(empty);
       renderResumoRapido(d, empty);
     }
+
+    let vencOpen = null, vencAll = false, vencErr = '';
+    function renderVenc(empty) {
+      const sec = $('venc'), body = $('venc-body'), tot = $('venc-total');
+      sec.classList.toggle('hidden', empty);
+      if (empty) { body.innerHTML = ''; tot.textContent = ''; return; }
+      const now = new Date(), today = isoDate(now), mes = now.toLocaleDateString('pt-BR', { month: 'long' });
+      const items = state.demo ? [] : detectDues(today);
+      const left = r2(items.filter(x => x.date.slice(0, 7) === today.slice(0, 7) && !x.late).reduce((a, x) => a + x.amount, 0));
+      tot.textContent = !items.length ? '' : left > 0 ? `Ainda vence em ${mes}: ${fmt(left)}` : `Nada mais vence em ${mes}`;
+      if (!items.length) { body.innerHTML = `<p class="xp-muted">${state.demo ? 'Importe seu extrato para ver os vencimentos.' : 'Ainda não achei contas que se repetem todo mês. Importe 2 meses ou mais de extrato.'}</p>`; return; }
+      const chip = x => x.late ? ['atrasado?', 'is-late'] : x.days === 0 ? ['hoje', 'is-hoje'] : [`em ${x.days} ${x.days === 1 ? 'dia' : 'dias'}`, ''];
+      const row = x => {
+        const [c, cl] = chip(x), open = vencOpen === x.key, id = 'vc-' + items.indexOf(x);
+        return `<li class="vc-item"><button type="button" class="vc-btn" data-vc="${esc(x.key)}" aria-expanded="${open}" aria-controls="${id}" title="${esc(x.name)}">
+          <span class="vc-d">${x.est ? '~' : ''}${x.date.slice(8)}/${x.date.slice(5, 7)}</span>
+          <span><span class="vc-n">${esc(x.name)}</span><span class="vc-s"><span class="vc-chip ${cl}">${c}</span><span>${DUE_KIND[x.kind]}${x.manual ? ' · dia ajustado' : ''}</span></span></span>
+          <span class="vc-v">${esc(fmt(x.amount))}</span></button>
+          <div class="vc-edit" id="${id}" ${open ? '' : 'hidden'}><label for="${id}-in">Dia do mês</label>
+            <input id="${id}-in" class="vc-in" type="number" inputmode="numeric" min="1" max="31" step="1" value="${x.day}" data-vc-in="${esc(x.key)}">
+            <button type="button" class="vc-act is-pri" data-vc-save="${esc(x.key)}">Salvar</button>
+            ${x.manual ? `<button type="button" class="vc-act" data-vc-auto="${esc(x.key)}">Voltar ao automático</button>` : ''}
+            ${open && vencErr ? `<span class="vc-err" role="alert">${vencErr}</span>` : ''}</div></li>`;
+      };
+      const vis = items.slice(0, 8), more = items.slice(8);
+      body.innerHTML = `<ul>${vis.map(row).join('')}</ul>` + (more.length ? `<details id="venc-more" ${vencAll ? 'open' : ''}><summary>Ver todos (${items.length})</summary><ul>${more.map(row).join('')}</ul></details>` : '');
+    }
+    function setDueDay(key, v) {   // v: 1..31 ou null (volta ao automático); false se inválido
+      if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 31)) return false;
+      if (v === null) delete state.dueDay[key]; else state.dueDay[key] = v;
+      save(); return true;
+    }
+    $('venc-body').addEventListener('click', e => {
+      const t = e.target, btn = t.closest('[data-vc]'), sv = t.closest('[data-vc-save]'), au = t.closest('[data-vc-auto]');
+      if (btn) { vencOpen = vencOpen === btn.dataset.vc ? null : btn.dataset.vc; vencErr = ''; render(); (document.querySelector(vencOpen ? `[data-vc-in="${CSS.escape(vencOpen)}"]` : `[data-vc="${CSS.escape(btn.dataset.vc)}"]`) || {}).focus?.(); }
+      else if (sv) {
+        const raw = document.querySelector(`[data-vc-in="${CSS.escape(sv.dataset.vcSave)}"]`).value;
+        if (!/^\d{1,2}$/.test(raw.trim()) || !setDueDay(sv.dataset.vcSave, +raw)) { vencErr = 'Use um dia de 1 a 31.'; renderVenc(false); return; }
+        vencOpen = null; vencErr = ''; render();
+      } else if (au) { setDueDay(au.dataset.vcAuto, null); vencOpen = null; render(); }
+    });
+    $('venc-body').addEventListener('keydown', e => { const i = e.target.closest('[data-vc-in]'); if (i && e.key === 'Enter') { e.preventDefault(); document.querySelector(`[data-vc-save="${CSS.escape(i.dataset.vcIn)}"]`).click(); } });
+    $('venc-body').addEventListener('toggle', e => { if (e.target.id === 'venc-more') vencAll = e.target.open; }, true);
 
     // Resumo rápido do mês (celular): só reaproveita valores já calculados — d.income, bnplData (parcelas), d.subsDue e #safe.
     function renderResumoRapido(d, empty) {
@@ -2285,7 +2422,7 @@
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
     if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, syncLine, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
     // ---- /SIMPLEFIN ----
-    if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, setMonth: m => { viewMonth = m; render(); } };
+    if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, detectDues, setDueDay, setMonth: m => { viewMonth = m; render(); } };
 
     // ---------- GRÁFICO ----------
     try {
@@ -2320,7 +2457,7 @@
     // A escolha vai para location.hash (#aba=env) e, em try/catch, para localStorage. O hash só é reescrito se estiver
     // vazio ou já for #aba=… (assim #test e #banco continuam funcionando).
     (function abas() {
-      const LISTA = [['zelle', '💸', 'Zelle'], ['palavras', '💬', 'Mês em palavras'], ['parc', '🧾', 'Parcelamentos'], ['contas', '🏦', 'Contas'],
+      const LISTA = [['zelle', '💸', 'Zelle'], ['venc', '', 'Vencimentos'], ['palavras', '💬', 'Mês em palavras'], ['parc', '🧾', 'Parcelamentos'], ['contas', '🏦', 'Contas'],
         ['mm', '📅', 'Mês a mês'], ['graficos', '📈', 'Gráficos'], ['resumo', '📊', 'Resumo'], ['env', '🗂️', 'Envelopes'], ['saude', '💚', 'Saúde'],
         ['ops', '🕘', 'Operações'], ['banco', '🔗', 'Banco']];
       const main = $('main'), nav = $('abas'), lista = $('abas-lista');
@@ -2339,8 +2476,8 @@
         const b = document.createElement('button');
         b.type = 'button'; b.id = 'aba-' + id; b.className = 'aba-chip'; b.setAttribute('role', 'tab'); b.dataset.abaId = id;
         b.setAttribute('aria-selected', 'false'); b.tabIndex = -1;
-        const i = document.createElement('span'); i.setAttribute('aria-hidden', 'true'); i.textContent = ic;
-        b.append(i, document.createTextNode(nome));
+        if (ic) { const i = document.createElement('span'); i.setAttribute('aria-hidden', 'true'); i.textContent = ic; b.append(i); }
+        b.append(document.createTextNode(nome));
         lista.appendChild(b); chips[id] = b;
         const ids = paineis(id).map((e, n) => { if (!e.id) e.id = 'aba-p-' + id + (n ? '-' + n : ''); return e.id; });
         b.setAttribute('aria-controls', ids.join(' '));
@@ -2410,7 +2547,7 @@
       // Resumo rápido: toque numa linha abre a aba relacionada
       $('rr').addEventListener('click', e => { const a = e.target.closest('[data-rr]'); if (!a) return; e.preventDefault();
         if (mq.matches) return window.__abas.abrir(a.dataset.rr);
-        const alvo = $(a.dataset.rr === 'parc' ? 'parc' : 'explain');   // desktop: tudo já está na página, só rolar
+        const alvo = $(a.dataset.rr === 'venc' ? 'venc' : 'explain');   // desktop: tudo já está na página, só rolar
         if (!alvo.classList.contains('hidden')) alvo.scrollIntoView({ behavior: reduz.matches ? 'auto' : 'smooth', block: 'start' });
       });
     })();
