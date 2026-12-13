@@ -156,6 +156,47 @@
     button, a, summary, [role="tab"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #instalar summary { cursor: pointer; list-style: none; }
     #instalar summary::-webkit-details-marker { display: none; }
+
+    /* ===== Abas no celular (≤767px). >=768px: nada abaixo se aplica (layout idêntico ao anterior). =====
+       Atributo data-aba (não data-tab: #acct-tabs já usa data-tab). Sem duplicar DOM nem mudar IDs. */
+    .abas { display: none; }
+    @media (max-width: 767px) {
+      main#main { display: flex; flex-direction: column; gap: 0; }
+      main#main > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+      main#main > * + * { margin-top: .875rem !important; }
+      #topo { display: contents; }               /* o bloco do saldo e o Zelle viram filhos diretos do <main>: a barra fica sticky em todo o <main> */
+      #topo > * + * { margin-top: .875rem; }
+      main[data-aba-ativa] .abas { display: block; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; margin-top: .5rem !important;
+        background: rgba(7,13,28,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(255,255,255,.1);
+        padding: .375rem 0; min-width: 0; }
+      .abas-lista { display: flex; gap: .5rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; padding: .125rem .125rem; }
+      .abas-lista::-webkit-scrollbar { display: none; }
+      .aba-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .4rem .95rem; border-radius: 999px; scroll-snap-align: center;
+        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); color: #e2e8f0; font-size: .875rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+        transition: background .15s, color .15s, border-color .15s; }
+      .aba-chip[hidden] { display: none; }
+      .aba-chip[aria-selected="true"] { background: #2dd4bf; border-color: #2dd4bf; color: #04121f; }
+      .aba-chip:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+      /* só a aba escolhida aparece; !important vence classes utilitárias (grid/flex) do Tailwind */
+      main[data-aba-ativa="zelle"] [data-aba]:not([data-aba~="zelle"]),
+      main[data-aba-ativa="palavras"] [data-aba]:not([data-aba~="palavras"]),
+      main[data-aba-ativa="parc"] [data-aba]:not([data-aba~="parc"]),
+      main[data-aba-ativa="contas"] [data-aba]:not([data-aba~="contas"]),
+      main[data-aba-ativa="mm"] [data-aba]:not([data-aba~="mm"]),
+      main[data-aba-ativa="graficos"] [data-aba]:not([data-aba~="graficos"]),
+      main[data-aba-ativa="resumo"] [data-aba]:not([data-aba~="resumo"]),
+      main[data-aba-ativa="env"] [data-aba]:not([data-aba~="env"]),
+      main[data-aba-ativa="saude"] [data-aba]:not([data-aba~="saude"]),
+      main[data-aba-ativa="ops"] [data-aba]:not([data-aba~="ops"]),
+      main[data-aba-ativa="banco"] [data-aba]:not([data-aba~="banco"]) { display: none !important; }
+      main [data-aba] { scroll-margin-top: calc(var(--abas-h, 64px) + env(safe-area-inset-top, 0px) + 8px); animation: abaIn .18s ease-out; }
+      main [data-aba].glass-sexy, main [data-aba] .glass-sexy { padding: 1rem !important; }
+      main [data-aba].grid { gap: 1rem !important; }
+      #chart-sec .h-72 { height: 16rem; }
+      #instalar { margin-top: .875rem !important; }
+    }
+    @keyframes abaIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   </style>
 </head>
 <body class="p-4 sm:p-6 lg:p-10">
@@ -201,19 +242,29 @@
       </div>
     </section>
 
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <section id="topo" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <div class="lg:col-span-7 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-6">
 
         <div class="sm:col-span-2 pt-2 min-w-0">
           <h2 id="now-title" class="text-sm text-slate-300">Você tem agora</h2>
           <p id="now-total" class="font-num font-extrabold text-white leading-none tracking-tight text-[clamp(2.5rem,9vw,5.5rem)] my-3 break-words">—</p>
           <p id="now-sub" class="text-sm text-slate-300"></p>
+          <div id="sync-line" class="flex items-center gap-1 text-xs text-slate-400 mt-1">
+            <span id="sync-text" class="min-w-0" role="status" aria-live="polite"></span>
+            <button type="button" id="sync-btn" data-sync style="min-width:44px;min-height:44px" class="inline-flex items-center justify-center rounded-full text-lg text-slate-200 hover:bg-white/10" aria-label="Atualizar do banco agora">↻</button>
+          </div>
+          <details id="sync-how" class="text-xs text-slate-400 -mt-2">
+            <summary class="cursor-pointer min-h-[32px] inline-flex items-center">Como funciona a atualização</summary>
+            <p class="mt-1">O banco repassa os dados de tempos em tempos; não é tempo real. O app atualiza ao abrir (se já passaram 30 minutos), a cada 2 horas enquanto fica aberto e, quando você quiser, pelo botão ↻.</p>
+          </details>
         </div>
 
         <div class="sm:col-span-2 min-w-0 border-t border-slate-800 pt-4">
-          <h2 class="text-sm text-slate-300">Livre para gastar <span class="text-slate-400">(conta corrente menos assinaturas por vencer)</span></h2>
+          <h2 class="text-sm text-slate-300">Livre para gastar <span class="text-slate-400">(corrente + poupança, menos o que ainda vai ser cobrado)</span></h2>
           <p id="safe" class="font-num font-extrabold text-white text-3xl my-1 break-words">—</p>
-          <p id="safe-note" class="text-sm text-slate-400"></p>
+          <p id="safe-note" class="text-sm text-slate-400 break-words"></p>
+          <p id="safe-warn" class="hidden text-sm font-bold text-amber-300 mt-1" role="note">Atenção: as assinaturas que faltam passam do saldo.</p>
+          <details id="safe-how" class="text-xs text-slate-400 mt-1"><summary class="cursor-pointer w-fit rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Como é calculado</summary><p class="mt-1">É o que sobra do seu dinheiro total depois de reservar o que já vai ser cobrado este mês. Não é um limite do banco.</p></details>
         </div>
 
         <div class="sm:col-span-2 flex flex-wrap items-center gap-3">
@@ -235,7 +286,12 @@
         </div>
       </div>
 
-      <aside id="zelle-sec" class="lg:col-span-5 min-w-0 glass-sexy p-5" aria-labelledby="zelle-title">
+      <!-- Abas do celular (≤767px). No desktop/tablet fica display:none e nada muda. -->
+      <nav id="abas" class="abas" aria-label="Seções do painel">
+        <div id="abas-lista" class="abas-lista" role="tablist" aria-label="Escolha o que ver"></div>
+      </nav>
+
+      <aside id="zelle-sec" data-aba="zelle" class="lg:col-span-5 min-w-0 glass-sexy p-5" aria-labelledby="zelle-title">
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 id="zelle-title" class="text-lg font-extrabold text-white">Zelle entrando</h2>
           <span id="zelle-upd" class="text-xs text-slate-300"></span>
@@ -263,7 +319,7 @@
 
     </section>
 
-    <section id="explain" class="glass-sexy p-6 xp" aria-label="Seu mês em palavras">
+    <section id="explain" data-aba="palavras" class="glass-sexy p-6 xp" aria-label="Seu mês em palavras">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="xp-title">Seu mês em palavras</h2>
         <div id="xp-tabs" class="xp-tabs" role="group" aria-label="Conta mostrada em Seu mês em palavras">
@@ -275,7 +331,7 @@
       <div id="xp-body" aria-live="polite"></div>
     </section>
 
-    <section id="parc" class="hidden glass-sexy p-6 xp min-w-0" aria-labelledby="parc-title">
+    <section id="parc" data-aba="parc" class="hidden glass-sexy p-6 xp min-w-0" aria-labelledby="parc-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="parc-title">Parcelamentos</h2>
         <div id="parc-tabs" class="xp-tabs" role="group" aria-label="Período mostrado em Parcelamentos">
@@ -287,7 +343,7 @@
     </section>
 
 
-    <section class="glass-sexy p-6" aria-label="Ver por conta">
+    <section data-aba="contas" class="glass-sexy p-6" aria-label="Ver por conta">
       <div id="acct-tabs" role="tablist" aria-label="Ver por conta" class="flex flex-wrap gap-2">
         <button role="tab" id="tab-all" data-tab="all" aria-controls="acct-panel" class="tab-btn">Tudo junto</button>
         <button role="tab" id="tab-checking" data-tab="checking" aria-controls="acct-panel" class="tab-btn">Conta corrente</button>
@@ -296,7 +352,7 @@
       <div id="acct-panel" role="tabpanel" aria-labelledby="tab-all" class="hidden mt-5"></div>
     </section>
 
-    <section class="glass-sexy p-6" aria-labelledby="mm-title">
+    <section data-aba="mm" class="glass-sexy p-6" aria-labelledby="mm-title">
       <h3 id="mm-title" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-calendar-days text-teal-300" aria-hidden="true"></i> Mês a mês</h3>
       <p class="sm:hidden text-xs text-teal-300 mb-1">Deslize a tabela para ver os saldos</p>
       <p class="text-xs text-slate-400 mb-3">Clique num mês para ver os detalhes dele. Os saldos são do fim de cada mês.</p>
@@ -309,7 +365,7 @@
     </section>
 
 <!-- ---- RESUMO ---- -->
-    <section id="resumo" class="glass-sexy p-6" aria-labelledby="res-title">
+    <section id="resumo" data-aba="resumo" class="glass-sexy p-6" aria-labelledby="res-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 id="res-title" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-chart-pie text-teal-300" aria-hidden="true"></i> Resumo</h3>
         <button id="btn-csv-months" type="button" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap"><i class="fa-solid fa-file-csv mr-2" aria-hidden="true"></i>Exportar CSV</button>
@@ -323,7 +379,7 @@
     </section>
     <!-- ---- /RESUMO ---- -->
 
-    <section class="glass-sexy p-6" aria-labelledby="sf-title" id="sf-sec">
+    <section data-aba="banco" class="glass-sexy p-6" aria-labelledby="sf-title" id="sf-sec">
       <details id="sf-box">
         <summary id="sf-title" class="cursor-pointer text-base font-bold text-white">Sincronizar com o banco (SimpleFIN)</summary>
         <p class="text-xs text-slate-300 mt-2">Traz saldos e lançamentos da corrente e da poupança sem baixar CSV. Seu banco é conectado dentro do SimpleFIN; o app nunca vê a senha do banco.</p>
@@ -368,7 +424,7 @@
       </details>
     </section>
 
-    <section aria-label="Suas contas" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <section data-aba="contas" aria-label="Suas contas" class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div class="glass-sexy p-6">
         <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-wallet mr-2 text-teal-300" aria-hidden="true"></i>Conta corrente</h3>
         <p id="acct-checking-bal" class="text-3xl font-extrabold text-white font-num mt-2">—</p>
@@ -394,7 +450,7 @@
       <p id="acct-total" class="md:col-span-2 text-sm text-slate-300"></p>
     </section>
 
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <section data-aba="graficos" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <div id="chart-sec" class="glass-sexy p-7 lg:col-span-8">
         <div class="mb-5">
           <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-chart-area text-teal-300" aria-hidden="true"></i> Receitas e gastos por mês</h3>
@@ -417,7 +473,7 @@
       </div>
     </section>
 
-    <section id="env-sec" class="glass-sexy p-7">
+    <section id="env-sec" data-aba="env" class="glass-sexy p-7">
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
         <div>
           <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-bars-staggered text-teal-300" aria-hidden="true"></i> Envelopes do mês</h3>
@@ -428,7 +484,7 @@
       <div id="envelopes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-6"></div>
     </section>
 
-    <section id="saude" class="glass-sexy p-7" aria-labelledby="saude-h">
+    <section id="saude" data-aba="saude" class="glass-sexy p-7" aria-labelledby="saude-h">
       <div class="mb-6">
         <h3 id="saude-h" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-heart-pulse text-teal-300" aria-hidden="true"></i> Saúde financeira</h3>
         <p class="text-slate-400 text-xs">Calculada com os meses fechados (o mês mais recente fica de fora). Sem histórico suficiente, mostramos o que falta.</p>
@@ -467,7 +523,7 @@
       </div>
     </section>
 
-    <section class="glass-sexy p-7">
+    <section data-aba="ops" class="glass-sexy p-7">
       <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
         <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-blue-400" aria-hidden="true"></i> Últimas operações</h3>
         <div class="flex gap-2 text-xs font-bold">
@@ -1025,12 +1081,24 @@
       $('welcome').classList.toggle('hidden', !empty);
       ['chart-sec', 'env-sec'].forEach(id => $(id).classList.toggle('hidden', empty));
 
-      if (state.hasBalance) {
-        $('safe').textContent = fmt(r2(d.balance - d.subsDue));
-        $('safe-note').textContent = `Saldo ${fmt(d.balance)} menos ${fmt(d.subsDue)} em assinaturas ainda por vencer.`;
+      // Livre para gastar = saldo total (d.nowTotal: corrente + poupança, o mesmo do 'Você tem agora') menos assinaturas ainda por vencer.
+      // Parcelas (#parc) ficam de fora de propósito: o painel só mostra parcelas JÁ cobradas, não há previsão confiável das futuras.
+      const sw = $('safe-warn');
+      if (d.nowTotal !== null) {
+        const due = d.subs.filter(x => !x.paid), free = r2(d.nowTotal - d.subsDue);
+        const hasC = d.accts.checkingBal !== null, hasS = d.accts.savingsBal !== null;
+        const bal = hasC && hasS ? `Corrente ${fmt(d.accts.checkingBal)} + Poupança ${fmt(d.accts.savingsBal)} = ${fmt(d.nowTotal)}.`
+          : `${hasC ? 'Corrente' : 'Poupança'} ${fmt(d.nowTotal)} (falta importar ${hasC ? 'a poupança' : 'a conta corrente'}).`;
+        const names = due.slice(0, 3).map(x => `${subName(x.name)} ${fmt(x.amount)}`).join(', ') + (due.length > 3 ? ` e mais ${due.length - 3}` : '');
+        $('safe').textContent = fmt(free);
+        $('safe').className = 'font-num font-extrabold text-3xl my-1 break-words ' + (free < 0 ? 'text-amber-300' : 'text-white');
+        $('safe-note').textContent = bal + (due.length ? ` Menos ${fmt(d.subsDue)} de assinaturas que ainda vão ser cobradas este mês (${names}).` : ' Nenhuma assinatura por vencer este mês.');
+        sw.classList.toggle('hidden', !(free < 0));
       } else {
         $('safe').textContent = '—';
+        $('safe').className = 'font-num font-extrabold text-white text-3xl my-1 break-words';
         $('safe-note').textContent = 'Importe o extrato da conta corrente para ver o saldo. O CSV do cartão não traz saldo.';
+        sw.classList.add('hidden');
       }
 
       const net = r2(d.income - d.spent);
@@ -1876,9 +1944,9 @@
 
     // ---- SIMPLEFIN ----
     const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
-    const SF_EVERY = 7200e3;
+    const SF_EVERY = 7200e3, SF_OPEN = 1800e3, SF_DAY_MAX = 18, sfDayKey = 'aura-sf-day';
     const sfBankKey = 'aura-sf-bal', sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
-    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0;
+    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0, sfNetPause = 0, sfFail = false;
     const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
     const sfLoadMap = () => { try { return JSON.parse(lsGet(sfMapKey)) || {}; } catch (e) { return {}; } };
@@ -1943,7 +2011,7 @@
     }
     $('sf-login').addEventListener('submit', e => { e.preventDefault(); sfEnter(false); });
     $('sf-signup').addEventListener('click', () => sfEnter(true));
-    $('sf-out').addEventListener('click', () => { sfForget(); sfAccounts = []; sfShow(false); sfSay('Você saiu.'); });
+    $('sf-out').addEventListener('click', () => { sfForget(); sfAccounts = []; sfShow(false); sfSay('Você saiu.'); syncLine(); });
     $('sf-connect').addEventListener('submit', async e => {
       e.preventDefault(); const token = $('sf-token').value.trim(); if (!token) return;
       sfSay('Conectando ao SimpleFIN...');
@@ -1972,18 +2040,23 @@
       L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct))); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
       save(); render();
     }
-    function sfLastLabel() { const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
+    function sfLastLabel() { syncLine(); const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
     // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
     async function sfRun(auto) {
-      if (sfBusy) return; sfBusy = true;
+      if (sfBusy) return; sfBusy = true; sfFail = false; syncLine();
       try {
-        if (!(await sfFresh())) { if (!sfRef) sfShow(false); sfSay('Sessão expirada. Entre de novo para atualizar.'); return; }
+        if (!(await sfFresh())) {
+          if (!sfRef) { sfShow(false); sfSay('Sessão expirada. Entre de novo para atualizar.'); }
+          else { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); }
+          return;
+        }
         const since = $('sf-since').value; if (!auto) sfSay('Buscando no banco...');
         const body = { action: 'sync' };
         if (auto) body.start = Math.floor(Date.now() / 1000) - 14 * 86400; else if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
         const r = await sfCall(body);
+        if (auto) sfDayInc();
         if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); }
-        if (!r.ok) { sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + SF_EVERY; return; }
+        if (!r.ok) { sfFail = true; sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + SF_EVERY; return; }
         sfAccounts = r.data.accounts || []; sfRenderMap();
         const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
         if (!chosen.length) { sfSay(`Encontrei ${sfAccounts.length} conta(s). Escolha acima qual é a corrente e qual é a poupança e toque em Atualizar de novo.`); return; }
@@ -1996,10 +2069,10 @@
         }
         const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
         lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
-        lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
+        sfFail = false; lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
         sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
-      } catch (e) { sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; }
+      } catch (e) { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; syncLine(); }
     }
     // aparelho novo (ex.: celular): a conexão do SimpleFIN fica guardada no servidor, então basta entrar; testa uma consulta curta, esconde o campo do token e identifica as contas pelo nome
     async function sfProbe() {
@@ -2019,12 +2092,44 @@
       } catch (e) {}
     }
     $('sf-sync').addEventListener('click', () => sfRun(false));
-    // a cada minuto confere se já passou 2 horas (resiste a aba em segundo plano); também ao voltar para a aba
-    function sfTick() {
-      if (document.hidden || !sfRef || lsGet(sfAutoKey) === '0' || Date.now() < sfPause) return;
-      if (!Object.keys(sfLoadMap()).length || Date.now() - sfLastTime() < SF_EVERY - 5000) return;
+    // ATUALIZAÇÃO NO CELULAR (auditoria): nada roda com a página fechada ou suspensa; só sincroniza com ela viva.
+    // - app aberto em primeiro plano: setInterval de 60s chama sfTick('timer') -> sincroniza a cada 2 h.
+    // - voltar do segundo plano / abrir: visibilitychange (também no WebView do Capacitor), pageshow (persisted, bfcache do Safari),
+    //   focus e online chamam sfTick() -> sincroniza se já passaram 30 min (SF_OPEN). Timers de aba suspensa não rodam, por isso esses gatilhos.
+    // - aba do Safari suspensa/descartada: ao reabrir recarrega e o sfFresh() abaixo refaz o login pelo refresh token guardado.
+    // - refresh token inválido (sessão perdida): sfForget() e a linha de status leva ao quadro Banco para entrar de novo.
+    // - offline: não gasta consulta (só conta após resposta do servidor); pausa 5 min e o evento 'online' tenta de novo na hora.
+    // - limite do servidor: no máximo SF_DAY_MAX consultas automáticas por dia (aura-sf-day); o botão manual nunca é bloqueado.
+    const sfToday = () => isoDate(new Date());
+    function sfDayN() { try { const o = JSON.parse(lsGet(sfDayKey)); return o && o.d === sfToday() ? (+o.n || 0) : 0; } catch (e) { return 0; } }
+    function sfDayInc() { lsSet(sfDayKey, JSON.stringify({ d: sfToday(), n: sfDayN() + 1 })); }
+    function sfTick(kind) {
+      if (document.hidden || !sfRef || sfBusy || lsGet(sfAutoKey) === '0' || Date.now() < sfPause || Date.now() < sfNetPause) return;
+      if (!Object.keys(sfLoadMap()).length || sfDayN() >= SF_DAY_MAX) return;
+      if (Date.now() - sfLastTime() < (kind === 'timer' ? SF_EVERY : SF_OPEN) - 5000) return;
       sfRun(true);
     }
+    function sfAgo(t) {
+      const m = Math.floor((Date.now() - t) / 60e3), pd = n => String(n).padStart(2, '0');
+      if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; if (m < 1440) return `há ${Math.floor(m / 60)} h`;
+      const d = new Date(t), y = new Date(Date.now() - 864e5);
+      return d.toDateString() === y.toDateString() ? `ontem ${pd(d.getHours())}:${pd(d.getMinutes())}` : sfHora(t);
+    }
+    // linha 'Atualizado há …' junto ao saldo (visível no celular sem abrir menu)
+    function syncLine() {
+      const el = $('sync-text'); if (!el) return;
+      const t = sfLastTime();
+      if (sfBusy) el.textContent = 'Atualizando…';
+      else if (sfFail) el.innerHTML = '<button type="button" data-sync style="min-height:44px" class="underline text-amber-300 text-left">Não consegui atualizar: toque para tentar de novo</button>';
+      else if (!sfRef) el.textContent = 'Banco não conectado';
+      else el.textContent = t ? 'Atualizado ' + sfAgo(t) : 'Ainda não atualizado';
+      $('sync-btn').disabled = sfBusy; $('sync-btn').classList.toggle('animate-pulse', sfBusy);
+    }
+    $('sync-line').addEventListener('click', e => { if (!e.target.closest('[data-sync]')) return; if (!sfRef) sfOpen(); else sfRun(false); });
+    const sfWake = () => { syncLine(); sfTick(); };
+    window.addEventListener('pageshow', e => { if (e.persisted) sfWake(); });
+    window.addEventListener('focus', sfWake);
+    window.addEventListener('online', () => { sfNetPause = 0; sfWake(); });
     sfDevOpen(lsGet(sfConnKey) !== '1');
     $('sf-newpass').addEventListener('submit', async e => {
       e.preventDefault(); const pw = $('sf-np').value;
@@ -2039,15 +2144,15 @@
     sfBankLines();
     $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
     $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
-    setInterval(sfTick, 60e3); document.addEventListener('visibilitychange', sfTick);
+    setInterval(() => { syncLine(); sfTick('timer'); }, 60e3); document.addEventListener('visibilitychange', sfWake); syncLine();
     // volta logado se já entrou antes neste aparelho
     sfRef = lsGet(sfSessKey);
-    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfProbe(); sfTick(); } });
-    const sfOpen = () => { $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
+    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfProbe(); sfTick(); } else syncLine(); });
+    const sfOpen = () => { if (window.__abas) window.__abas.abrir('banco'); $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
     $('btn-bank').addEventListener('click', sfOpen);
     if (location.hash === '#banco') sfOpen();
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
-    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
+    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, syncLine, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
     // ---- /SIMPLEFIN ----
     if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, setMonth: m => { viewMonth = m; render(); } };
 
@@ -2075,6 +2180,103 @@
       try { localStorage.setItem(KEY + '-backup', JSON.stringify(state)); } catch (e2) {}
       state = seed(); viewMonth = null; save(); render();
     }
+
+
+    // ---------- ABAS (celular ≤767px) ----------
+    // Cada "quadrado" é marcado com data-aba no HTML; aqui só montamos a barra e guardamos a aba escolhida.
+    // Aba padrão: Zelle entrando, se já houver Zelle recebido (é o dinheiro que acabou de chegar, o mais "vivo");
+    // sem Zelle, Envelopes (sempre tem conteúdo útil: quanto ainda pode gastar por categoria); senão a 1ª disponível.
+    // A escolha vai para location.hash (#aba=env) e, em try/catch, para localStorage. O hash só é reescrito se estiver
+    // vazio ou já for #aba=… (assim #test e #banco continuam funcionando).
+    (function abas() {
+      const LISTA = [['zelle', '💸', 'Zelle'], ['palavras', '💬', 'Mês em palavras'], ['parc', '🧾', 'Parcelamentos'], ['contas', '🏦', 'Contas'],
+        ['mm', '📅', 'Mês a mês'], ['graficos', '📈', 'Gráficos'], ['resumo', '📊', 'Resumo'], ['env', '🗂️', 'Envelopes'], ['saude', '💚', 'Saúde'],
+        ['ops', '🕘', 'Operações'], ['banco', '🔗', 'Banco']];
+      const main = $('main'), nav = $('abas'), lista = $('abas-lista');
+      const mq = matchMedia('(max-width: 767px)'), reduz = matchMedia('(prefers-reduced-motion: reduce)');
+      const SK = 'aura-aba';
+      let ativa = null, escolhida = false;
+      const paineis = id => [...main.querySelectorAll('[data-aba~="' + id + '"]')];
+      const disponivel = id => paineis(id).some(e => !e.classList.contains('hidden'));   // respeita o que o app esconde por regra
+      const padrao = () => {
+        if (disponivel('zelle') && !$('zelle-body').classList.contains('hidden')) return 'zelle';
+        if (disponivel('env')) return 'env';
+        const c = LISTA.find(a => disponivel(a[0])); return c ? c[0] : 'zelle';
+      };
+      const chips = {};
+      LISTA.forEach(([id, ic, nome]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = 'aba-' + id; b.className = 'aba-chip'; b.setAttribute('role', 'tab'); b.dataset.abaId = id;
+        b.setAttribute('aria-selected', 'false'); b.tabIndex = -1;
+        const i = document.createElement('span'); i.setAttribute('aria-hidden', 'true'); i.textContent = ic;
+        b.append(i, document.createTextNode(nome));
+        lista.appendChild(b); chips[id] = b;
+        const ids = paineis(id).map((e, n) => { if (!e.id) e.id = 'aba-p-' + id + (n ? '-' + n : ''); return e.id; });
+        b.setAttribute('aria-controls', ids.join(' '));
+      });
+      // papéis tabpanel só no celular (no desktop o HTML fica exatamente como era)
+      const papeis = () => {
+        main.querySelectorAll('[data-aba]').forEach(e => {
+          const id = e.dataset.aba.split(' ')[0];
+          if (mq.matches) {
+            if (!e.hasAttribute('role')) { e.setAttribute('role', 'tabpanel'); e.dataset.abaRole = '1'; }
+            if (!e.hasAttribute('aria-label') && !e.hasAttribute('aria-labelledby')) { e.setAttribute('aria-labelledby', 'aba-' + id); e.dataset.abaLb = '1'; }
+          } else {
+            if (e.dataset.abaRole) { e.removeAttribute('role'); delete e.dataset.abaRole; }
+            if (e.dataset.abaLb) { e.removeAttribute('aria-labelledby'); delete e.dataset.abaLb; }
+          }
+        });
+      };
+      const redesenhar = () => requestAnimationFrame(() => { [chart, zelleChart].forEach(c => { try { if (c) c.resize(); } catch (e) {} }); });
+      const medir = () => main.style.setProperty('--abas-h', (nav.offsetHeight || 64) + 'px');
+      const centrar = id => { const b = chips[id]; if (!b || !lista.clientWidth) return; lista.scrollTo({ left: b.offsetLeft - (lista.clientWidth - b.offsetWidth) / 2, behavior: reduz.matches ? 'auto' : 'smooth' }); };
+      function selecionar(id, o) {
+        o = o || {};
+        if (!disponivel(id)) id = padrao();
+        const grudada = mq.matches && nav.getBoundingClientRect().top <= (parseFloat(getComputedStyle(nav).top) || 0) + 1;   // medir antes de trocar o conteúdo
+        ativa = id; if (o.usuario) escolhida = true;
+        main.dataset.abaAtiva = id;
+        LISTA.forEach(([k]) => { const sel = k === id; chips[k].setAttribute('aria-selected', sel ? 'true' : 'false'); chips[k].tabIndex = sel ? 0 : -1; });
+        if (mq.matches) {
+          if (/^(#aba=.*)?$/.test(location.hash)) { try { history.replaceState(null, '', '#aba=' + id); } catch (e) {} }
+          if (o.usuario) { try { localStorage.setItem(SK, id); } catch (e) {} }
+          medir(); centrar(id); redesenhar();
+          // ao trocar de aba, volta ao começo do conteúdo (só se a barra já está grudada no topo; se a página está no topo, o saldo continua à vista)
+          if (o.rolar !== false && (grudada || o.forcarRolagem)) {
+            const alvo = paineis(id).find(e => e.offsetParent !== null);
+            if (alvo) alvo.scrollIntoView({ behavior: reduz.matches ? 'auto' : 'smooth', block: 'start' });
+          }
+        }
+        if (o.foco) chips[id].focus();
+      }
+      lista.addEventListener('click', e => { const b = e.target.closest('.aba-chip'); if (b) selecionar(b.dataset.abaId, { usuario: true }); });
+      lista.addEventListener('keydown', e => {
+        const vis = LISTA.map(a => chips[a[0]]).filter(b => !b.hidden); const i = vis.indexOf(document.activeElement); if (i < 0) return;
+        let j = -1;
+        if (e.key === 'ArrowRight') j = (i + 1) % vis.length; else if (e.key === 'ArrowLeft') j = (i - 1 + vis.length) % vis.length;
+        else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = vis.length - 1;
+        if (j < 0) return; e.preventDefault(); selecionar(vis[j].dataset.abaId, { usuario: true, foco: true });
+      });
+      function atualizar() {
+        LISTA.forEach(([id]) => { chips[id].hidden = !disponivel(id); });
+        if (!ativa) return;
+        if (!disponivel(ativa) || (!escolhida && ativa !== padrao())) selecionar(padrao(), { rolar: false });
+      }
+      new MutationObserver(atualizar).observe(main, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      const sobre = () => { papeis(); medir(); redesenhar(); };
+      (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(sobre);
+      addEventListener('resize', medir);
+      addEventListener('hashchange', () => { const m = /^#aba=([a-z]+)$/.exec(location.hash); if (m && chips[m[1]]) selecionar(m[1], { usuario: true, forcarRolagem: true }); });
+      // escolha inicial: hash > #banco > última aba lembrada > padrão
+      let ini = null, m = /^#aba=([a-z]+)$/.exec(location.hash);
+      if (m && chips[m[1]]) ini = m[1];
+      else if (location.hash === '#banco') ini = 'banco';
+      else { try { const v = localStorage.getItem(SK); if (v && chips[v]) ini = v; } catch (e) {} }
+      escolhida = !!ini;
+      LISTA.forEach(([id]) => { chips[id].hidden = !disponivel(id); });
+      papeis(); selecionar(ini || padrao(), { rolar: false }); medir();
+      window.__abas = { abrir: id => selecionar(id, { usuario: true, forcarRolagem: true }), ativa: () => ativa };
+    })();
 
   })();
   </script>
