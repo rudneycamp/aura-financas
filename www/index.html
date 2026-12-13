@@ -280,6 +280,7 @@
     .rr-row[hidden] { display: none; }
     .rr-row:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
     .rr-l { min-width: 0; font-size: .875rem; font-weight: 600; color: #cbd5e1; }
+    .rr-l small:empty { display: none; }
     .rr-l small { display: block; margin-top: 2px; font-size: .75rem; font-weight: 600; color: #94a3b8; }
     .rr-v { font-size: 1.5rem; line-height: 1.25; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
     @media (min-width: 768px) {
@@ -295,7 +296,7 @@
     #venc .vc-btn { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; color: #f1f5f9; background: none; border: 0; cursor: pointer; }
     #venc .vc-btn:focus-visible, #venc summary:focus-visible, #venc .vc-act:focus-visible, #venc .vc-in:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
     #venc .vc-d { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f5f9; }
-    #venc .vc-n { display: block; font-size: .9375rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #venc .vc-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; }
     #venc .vc-s { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; font-size: .75rem; font-weight: 600; color: #94a3b8; }
     #venc .vc-chip { padding: 0 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: #e2e8f0; line-height: 1.5; white-space: nowrap; }
     #venc .vc-chip.is-hoje { border-color: #2dd4bf; color: #5eead4; }
@@ -309,6 +310,29 @@
     #venc .vc-act.is-pri { background: #2dd4bf; border-color: #2dd4bf; color: #04121f; }
     #venc summary { display: flex; align-items: center; min-height: 44px; border-top: 1px solid rgba(255,255,255,.08); font-size: .875rem; font-weight: 600; color: #cbd5e1; cursor: pointer; }
     #venc .vc-err { flex-basis: 100%; font-size: .75rem; font-weight: 600; color: #fcd34d; }
+    #venc .vc-err:empty { display: none; }
+    /* contas fixas manuais + aviso antecipado */
+    #venc .vc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+    #venc .vc-head > div { min-width: 0; }
+    #venc .vc-head .vc-act { flex: 0 0 auto; }
+    #venc .vc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 4px; font-size: .8125rem; font-weight: 600; color: #cbd5e1; }
+    #venc .vc-sel { min-height: 44px; padding: 0 12px; border-radius: 12px; background: #0d1a33; border: 1px solid rgba(255,255,255,.2); color: #fff; font: inherit; font-weight: 600; }
+    #venc .vc-sel:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+    #venc .vc-note { flex-basis: 100%; margin: 0; font-size: .75rem; font-weight: 600; color: #94a3b8; }
+    #venc .vc-chip.is-info { border-color: #94a3b8; color: #e2e8f0; border-style: dashed; }
+    #venc .vc-fee { display: block; font-size: .75rem; color: #94a3b8; }
+    #venc .vc-form { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 4px 0 12px; }
+    #venc .vc-form label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 9rem; min-width: 0; font-size: .8125rem; font-weight: 600; color: #cbd5e1; }
+    #venc .vc-form .vc-in, #venc .vc-form .vc-sel { width: 100%; min-width: 0; }
+    #venc .vc-form .vc-chk { flex-direction: row; align-items: center; min-height: 44px; }
+    #venc .vc-form .vc-chk input { width: 24px; height: 24px; }
+    #venc .vc-form .vc-hint { flex-basis: 100%; margin: 0; font-size: .75rem; font-weight: 600; color: #94a3b8; }
+    #venc .vc-act.is-del { border-color: rgba(245,158,11,.5); color: #fcd34d; }
+    #venc .vc-act:focus-visible, #venc-alert button:focus-visible, #venc-alert a:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+    #venc-alert:not(.hidden) { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px 0 16px; border: 1px solid rgba(255,255,255,.12); border-left: 3px solid #2dd4bf; border-radius: 12px; background: #0d1a33; font-size: .875rem; font-weight: 600; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+    #venc-alert a { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; min-height: 44px; padding: 4px 0; color: inherit; text-decoration: none; line-height: 1.3; }
+    @media (min-width: 640px) { #venc-alert a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 36px; padding: 4px 0; } }
+    #venc-alert button { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: #cbd5e1; font-size: 1.25rem; line-height: 1; cursor: pointer; }
   </style>
 </head>
 <body class="p-4 sm:p-6 lg:p-10">
@@ -336,6 +360,8 @@
       </div>
     </header>
 
+    <div id="venc-alert" class="hidden" role="status" aria-live="polite"><a id="venc-alert-t" href="#aba=venc"></a><button type="button" id="venc-alert-x" aria-label="Fechar aviso de vencimento">&times;</button></div>
+
     <div id="demo-banner" class="hidden glass-sexy px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
       <span><i class="fa-solid fa-flask mr-2" aria-hidden="true"></i><strong>Dados de demonstração.</strong> Importe o CSV do seu banco para ver seus números reais.</span>
       <button id="btn-import2" class="underline font-bold">Importar agora</button>
@@ -357,7 +383,7 @@
     <section id="rr" class="hidden" aria-labelledby="rr-title">
       <h2 id="rr-title"></h2>
       <a class="rr-row" href="#aba=palavras" data-rr="palavras"><span class="rr-l">Entrou até agora</span><span class="rr-v" id="rr-in">—</span></a>
-      <a class="rr-row" href="#aba=venc" data-rr="venc"><span class="rr-l"><span id="rr-due-l">A pagar</span><small id="rr-due-s"></small></span><span class="rr-v" id="rr-due">—</span></a>
+      <a class="rr-row" href="#aba=venc" data-rr="venc"><span class="rr-l"><span id="rr-due-l">A pagar</span><small id="rr-due-s"></small><small id="rr-due-n"></small></span><span class="rr-v" id="rr-due">—</span></a>
       <a class="rr-row" href="#aba=palavras" data-rr="palavras" id="rr-free-row"><span class="rr-l">Livre para gastar</span><span class="rr-v" id="rr-free">—</span></a>
     </section>
 
@@ -439,9 +465,18 @@
     </section>
 
     <section id="venc" data-aba="venc" class="hidden glass-sexy p-6 xp min-w-0" aria-labelledby="venc-title">
-      <div>
-        <h2 id="venc-title">Vencimentos</h2>
-        <p id="venc-total" class="vc-total" aria-live="polite"></p>
+      <div class="vc-head">
+        <div>
+          <h2 id="venc-title">Vencimentos</h2>
+          <p id="venc-total" class="vc-total" aria-live="polite"></p>
+        </div>
+        <button type="button" id="venc-add" class="vc-act">+ Conta fixa</button>
+      </div>
+      <div id="venc-tools" class="vc-tools">
+        <label for="venc-lead">Avisar com antecedência de</label>
+        <select id="venc-lead" class="vc-sel"><option value="1">1 dia</option><option value="3">3 dias</option><option value="7">7 dias</option></select>
+        <button type="button" id="venc-notif" class="vc-act" hidden></button>
+        <p id="venc-note" class="vc-note">Sem servidor de push: o aviso só chega quando você abre o app.</p>
       </div>
       <div id="venc-body"></div>
     </section>
@@ -840,6 +875,19 @@
     }
     state.sav = { base: +(state.sav && state.sav.base) || 0, hasBalance: !!(state.sav && state.sav.hasBalance), balDate: (state.sav && state.sav.balDate) || '', stmtEnd: state.sav && state.sav.stmtEnd, stmtDate: (state.sav && state.sav.stmtDate) || '', fixed: !!(state.sav && state.sav.fixed) };
     { const D = {}; if (state.dueDay && typeof state.dueDay === 'object' && !Array.isArray(state.dueDay)) for (const [k, v] of Object.entries(state.dueDay)) if (Number.isInteger(v) && v >= 1 && v <= 31) D[k] = v; state.dueDay = D; }   // dia ajustado à mão por conta (opcional; ausente em estados antigos)
+    {   // contas fixas manuais (chave opcional nova; ausente em estados antigos): higieniza tudo, descarta o que estiver torto
+      const R = state.bills, ok = x => typeof x === 'number' && isFinite(x), K = ['parcelamento', 'seguro', 'aluguel', 'assinatura', 'outro'];
+      const clean = b => {
+        if (!b || typeof b.id !== 'string' || !b.id || b.id.length > 40 || typeof b.name !== 'string' || !b.name.trim() || !Number.isInteger(b.day) || b.day < 1 || b.day > 31) return null;
+        const h = /^\d{4}-\d{2}$/.test(b.from) && Number.isInteger(b.n) && b.n >= 1 && b.n <= 240;
+        return { id: b.id, seed: typeof b.seed === 'string' ? b.seed : undefined, name: b.name.trim().slice(0, 80), kind: K.includes(b.kind) ? b.kind : 'outro', day: b.day, amount: ok(b.amount) && b.amount > 0 ? Math.round(b.amount * 100) / 100 : null,
+          fee: ok(b.fee) && b.fee > 0 ? Math.round(b.fee * 100) / 100 : 0, from: h ? b.from : null, n: h ? b.n : null, numbered: h && b.numbered === true, active: b.active !== false, confirmDay: b.confirmDay === true };
+      };
+      const seen = new Set();
+      state.bills = R && typeof R === 'object' && !Array.isArray(R) ? { seeded: R.seeded === true, lead: [1, 3, 7].includes(R.lead) ? R.lead : 3,
+        items: (Array.isArray(R.items) ? R.items : []).map(clean).filter(b => b && !seen.has(b.id) && seen.add(b.id)) } : undefined;
+      if (state.bills === undefined) delete state.bills;
+    }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } };
 
     const fmt = v => v.toLocaleString(state.cur === 'USD' ? 'en-US' : 'pt-BR', { style: 'currency', currency: state.cur });
@@ -897,6 +945,7 @@
     const dayNum = t => +t.date.slice(8, 10);
     const median = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n % 2 ? v[n >> 1] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2); };
     const monthIdx = m => +m.slice(0, 4) * 12 + +m.slice(5) - 1;
+    const ymAdd = (ym, k) => { const t = monthIdx(ym) + k; return `${Math.floor(t / 12)}-${pad(t % 12 + 1)}`; };   // 'AAAA-MM' + k meses
     const addDays = (iso, n) => isoDate(new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8) + n));
     const dayDiff = (a, b) => Math.round((Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8)) - Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8))) / 864e5);
     function dueIdentity(t) {   // [chave do grupo, tipo, nome curto] ou null se a cobrança não é candidata
@@ -924,24 +973,33 @@
         const byDay = g.ts.slice().sort((a, b) => dayNum(a) - dayNum(b));
         const clusters = [];
         for (const t of byDay) { const c = clusters[clusters.length - 1]; if (c && dayNum(t) - dayNum(c[0]) <= 6) c.push(t); else clusters.push([t]); }
-        for (const c of clusters) {
-          const months = [...new Set(c.map(monthOf))].sort();
+        // virada de mês: cobranças do fim de um mês e do começo do seguinte (ex.: dia 27 ... dia 1) são um ciclo só, contado no mês em que começou
+        let cycles = clusters.map(c => c.map(t => ({ t, m: monthOf(t), n: dayNum(t) })));
+        if (cycles.length > 1) {
+          const lo = cycles[0], hi = cycles[cycles.length - 1];
+          if (lo[0].n + 31 - hi[hi.length - 1].n <= 6) {
+            const lo2 = lo.map(e => ({ t: e.t, m: ymAdd(e.m, -1), n: e.n + 31 })), hiM = new Set(hi.map(e => e.m));
+            if (!lo2.some(e => hiM.has(e.m))) cycles = [[...hi, ...lo2], ...cycles.slice(1, -1)];   // dois lançamentos no mesmo ciclo = cobranças diferentes: não junta
+          }
+        }
+        for (const E of cycles) {
+          const c = E.map(e => e.t), months = [...new Set(E.map(e => e.m))].sort();
           if (months.length < 2 || months.some((m, i) => i && monthIdx(m) - monthIdx(months[i - 1]) > 2)) continue;   // mensal: nada de uma vez só nem de ano em ano
-          const last = c.reduce((a, t) => t.date >= a.date ? t : a);
+          const lastE = E.reduce((a, e) => e.t.date >= a.t.date ? e : a), last = lastE.t;
           if (dayDiff(newest, last.date) > 50) continue;   // parou de cobrar: não é mais conta ativa
           const amts = c.map(t => -t.amount);
           if (kind === 'conta' && Math.max(...amts) > Math.min(...amts) * 1.25) continue;   // só repetição estável vira conta genérica
           const grp = ['parcela', 'divida'].includes(kind);
-          const amount = grp ? r2(-sum(c.filter(t => monthOf(t) === monthOf(last)))) : -last.amount;
-          const key = gk + (clusters.length > 1 ? '@' + median(c.map(dayNum)) : '');
-          const manual = state.dueDay && state.dueDay[key] || 0, day = manual || median(c.map(dayNum));
-          const paid = c.some(t => monthOf(t) === thisM), anyThis = g.ts.some(t => monthOf(t) === thisM);
-          const dim = (y, m) => new Date(y, m, 0).getDate();
-          let y = +todayIso.slice(0, 4), m = +todayIso.slice(5, 7), date = `${thisM}-${pad(Math.min(day, dim(y, m)))}`;
-          if (date < todayIso || paid) { m === 12 ? (y++, m = 1) : m++; date = `${y}-${pad(m)}-${pad(Math.min(day, dim(y, m)))}`; }
+          const amount = grp ? r2(-sum(E.filter(e => e.m === lastE.m).map(e => e.t))) : -last.amount;
+          const med = median(E.map(e => e.n)), key = gk + (cycles.length > 1 ? '@' + med : '');
+          const manual = state.dueDay && state.dueDay[key] || 0, spill = !manual && med > 31, day = manual || (spill ? med - 31 : med);
+          const paidM = new Set(E.map(e => e.m)), anyThis = g.ts.some(t => monthOf(t) === thisM), paid = paidM.has(thisM);
+          const dateOf = cm => { let y = +cm.slice(0, 4), m = +cm.slice(5); if (spill) m === 12 ? (y++, m = 1) : m++; return `${y}-${pad(m)}-${pad(Math.min(day, new Date(y, m, 0).getDate()))}`; };
+          let cm = spill ? prevM : thisM, date = dateOf(cm);
+          for (let i = 0; i < 3 && (date < todayIso || paidM.has(cm)); i++) { cm = ymAdd(cm, 1); date = dateOf(cm); }
           let late = false;   // só com confiança: 3+ meses, pagou no mês passado, dados já passam da data+3 e nada deste mês
           if (!manual && months.length >= 3 && months.includes(prevM)) {
-            const exp = `${thisM}-${pad(Math.min(day, dim(+thisM.slice(0, 4), +thisM.slice(5))))}`;
+            const exp = dateOf(thisM);
             if (exp < todayIso && !paid && !anyThis && newest >= addDays(exp, 3)) { late = true; date = exp; }
           }
           out.push({ key, name, kind, amount, day, date, est: months.length < 3 && !manual, manual: !!manual, late, days: dayDiff(date, todayIso), months: months.length });
@@ -1420,48 +1478,221 @@
       renderResumoRapido(d, empty);
     }
 
-    let vencOpen = null, vencAll = false, vencErr = '';
+    // ---------- CONTAS FIXAS MANUAIS E AVISO ANTECIPADO ----------
+    // state.bills = { seeded, lead (1|3|7), items: [{ id, name, kind, day, amount|null, fee, from, n, numbered, active, confirmDay, seed }] }.
+    // Só projeta vencimentos: nunca cria lançamento no extrato, saldo ou mês a mês. O aviso só chega quando o app é aberto (sem push).
+    const BILL_LABEL = { parcelamento: 'parcelamento', seguro: 'seguro', aluguel: 'aluguel', assinatura: 'assinatura', outro: 'conta' };
+    const BILL_SEEDS = [
+      { seed: 'matheus', name: 'Matheus William (Zelle · parcela passagem/Affirm)', kind: 'parcelamento', day: 11, amount: 109.04, fee: 0, from: '2026-12', n: 9, numbered: true, match: /matheus/i },
+      { seed: 'seguro', name: 'Seguro do carro (Direct Auto)', kind: 'seguro', day: 27, amount: 123.58, fee: 10, match: /direct ?auto/i },
+      { seed: 'aluguel', name: 'Aluguel (ResProp)', kind: 'aluguel', day: 6, amount: null, fee: 0, confirmDay: true, match: /res ?prop/i }
+    ];
+    const lsx = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+    const K_NOTIF = 'aura-bills-notif', K_SENT = 'aura-bills-sent', K_HIDE = 'aura-bills-hide';
+    const bdmy = iso => iso.slice(8) + '/' + iso.slice(5, 7);
+    const shortName = n => n.replace(/\s*\([^)]*\)\s*$/, '') || n;
+    const whenTxt = d => d === 0 ? 'hoje' : `em ${d} ${d === 1 ? 'dia' : 'dias'}`;
+    const amtTxt = x => x.amount == null ? 'informe o valor' : fmt(x.amount) + (x.fee ? ` (+${fmtShort(x.fee)} se atrasar)` : '');
+    function parseMoney(s) {   // '' -> null; inválido -> NaN; aceita 1.850,00 e 1,850.00
+      s = String(s).replace(/[\s$R]/g, ''); if (!s) return null;
+      const c = s.lastIndexOf(','), d = s.lastIndexOf('.');
+      s = c > d ? (/,\d{1,2}$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')) : s.replace(/,/g, '');
+      const v = /^\d+(\.\d{1,2})?$/.test(s) ? +s : NaN; return v > 0 && v < 1e7 ? r2(v) : NaN;
+    }
+    function billNext(b, today) {   // próxima data >= hoje dentro do horizonte; null se encerrada
+      const thisM = today.slice(0, 7);
+      for (let k = 0; k < 40; k++) {
+        const ym = ymAdd(thisM, k), idx = b.from ? monthIdx(ym) - monthIdx(b.from) : k;
+        if (b.from && idx < 0) continue;
+        if (b.from && idx >= b.n) return null;
+        const date = `${ym}-${pad(Math.min(b.day, new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()))}`;
+        if (date >= today) return { date, ym, idx };
+      }
+      return null;
+    }
+    function billItem(b, nx, today) {
+      const left = b.from ? b.n - nx.idx : null;
+      const parc = !b.from ? '' : b.numbered ? `parcela ${nx.idx + 1} de ${b.n}` : `${left === 1 ? 'falta' : 'faltam'} ${left} ${left === 1 ? 'mês' : 'meses'}`;
+      return { key: 'bill:' + b.id, bill: b, name: b.name, kind: b.kind, amount: b.amount, fee: b.fee, date: nx.date, day: b.day, est: !!b.confirmDay, manual: false, late: false, days: dayDiff(nx.date, today), parc, left };
+    }
+    const words = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !['para', 'conta', 'seguro', 'aluguel', 'assinatura', 'parcela', 'the', 'del', 'dos', 'das'].includes(w));
+    function billMatches(b, a) {   // a conta manual substitui a detecção automática do mesmo item (mesmo comerciante/nome)
+      const sd = BILL_SEEDS.find(x => x.seed === b.seed), hay = a.name + ' ' + a.key;
+      if (sd && sd.match.test(hay)) return true;
+      const w = words(b.name), h = new Set(words(hay));
+      return w.length > 0 && w.every(x => h.has(x));
+    }
+    function dueList(today) {   // detecção automática + contas manuais (que substituem as automáticas equivalentes), por data
+      const bills = state.demo || !state.bills ? [] : state.bills.items.filter(b => b.active).map(b => [b, billNext(b, today)]).filter(([, nx]) => nx).map(([b, nx]) => billItem(b, nx, today));
+      const auto = state.demo ? [] : detectDues(today).filter(a => !bills.some(x => billMatches(x.bill, a)));
+      return [...auto, ...bills].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+    }
+    const warnList = (items, lead) => items.filter(x => !x.late && x.days >= 0 && x.days <= lead);
+    function ensureBills(today) {   // 1º carregamento: sugere as contas conhecidas, só se ainda não existirem; depois disso o usuário manda
+      if (state.demo) return;
+      const B = state.bills || (state.bills = { seeded: false, lead: 3, items: [] });
+      if (B.seeded) return;
+      let auto = []; try { auto = detectDues(today); } catch (e) {}
+      for (const sd of BILL_SEEDS) {
+        if (B.items.some(b => b.seed === sd.seed || sd.match.test(b.name))) continue;
+        const b = { id: 'seed-' + sd.seed, seed: sd.seed, name: sd.name, kind: sd.kind, day: sd.day, amount: sd.amount, fee: sd.fee, from: sd.from || null, n: sd.n || null, numbered: !!sd.numbered, active: true, confirmDay: !!sd.confirmDay };
+        if (sd.seed === 'seguro') { const a = auto.find(x => sd.match.test(x.name + ' ' + x.key)); if (a && !a.est) b.day = a.day; else b.confirmDay = true; }   // dia da detecção; sem confiança: 27 e "confirmar dia"
+        B.items.push(b);
+      }
+      B.seeded = true; save();
+    }
+
+    let vencOpen = null, vencAll = false, vencErr = '', vcWarn = [], vcSig = '';
+    function renderAlert() {
+      const el = $('venc-alert'), w = vcWarn;
+      if (!w.length || lsx.get(K_HIDE) === vcSig) { el.classList.add('hidden'); return; }
+      $('venc-alert-t').textContent = `${shortName(w[0].name)} vence ${whenTxt(w[0].days)} · ${amtTxt(w[0])}` + (w.length > 1 ? ` · e mais ${w.length - 1}` : '');
+      el.classList.remove('hidden');
+    }
+    function notifyDue(w, today) {   // notificação local ao abrir o app, 1 vez por conta por dia; só com permissão dada por toque do usuário
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || lsx.get(K_NOTIF) !== '1' || !w.length) return;
+      let rec = null; try { rec = JSON.parse(lsx.get(K_SENT)); } catch (e) {}
+      if (!rec || rec.d !== today || !Array.isArray(rec.k)) rec = { d: today, k: [] };
+      for (const x of w) {
+        if (rec.k.includes(x.key)) continue;
+        rec.k.push(x.key); lsx.set(K_SENT, JSON.stringify(rec));
+        const title = `${shortName(x.name)} vence ${whenTxt(x.days)}`, opt = { body: amtTxt(x), tag: 'aura-venc-' + x.key + '-' + today, icon: 'icon-192.png' };
+        try { new Notification(title, opt); } catch (e) { try { navigator.serviceWorker.getRegistration().then(r => r && r.showNotification(title, opt)).catch(() => {}); } catch (e2) {} }
+      }
+    }
+    function billForm(b, key) {
+      const v = b || { name: '', kind: 'outro', day: '', amount: null, fee: 0, active: true }, T = key.replace(/\W/g, '');
+      const nx = b && b.from ? billNext(b, isoDate(new Date())) : null, left = nx ? b.n - nx.idx : '';
+      const hint = v.amount && v.fee ? `Se pagar atrasado: ${fmt(r2(v.amount + v.fee))}.` : b && b.from && !nx ? 'Encerrada pelo horizonte de meses. Informe novos meses para reativar.' : '';
+      const f = (n, lab, inner) => `<label for="bf-${T}-${n}">${lab}${inner}</label>`;
+      return `<div class="vc-form" data-bill-form="${esc(key)}">
+        ${f('name', 'Nome', `<input id="bf-${T}-name" class="vc-in" type="text" maxlength="80" data-bf="name" value="${esc(v.name)}" placeholder="Ex.: Internet">`)}
+        ${f('day', 'Dia do mês (1-31)', `<input id="bf-${T}-day" class="vc-in" type="number" inputmode="numeric" min="1" max="31" step="1" data-bf="day" value="${v.day}">`)}
+        ${f('amount', 'Valor', `<input id="bf-${T}-amount" class="vc-in" type="text" inputmode="decimal" data-bf="amount" value="${v.amount == null ? '' : v.amount}" placeholder="informar valor">`)}
+        ${f('fee', 'Multa por atraso (opcional)', `<input id="bf-${T}-fee" class="vc-in" type="text" inputmode="decimal" data-bf="fee" value="${v.fee || ''}" placeholder="sem multa">`)}
+        ${f('kind', 'Tipo', `<select id="bf-${T}-kind" class="vc-sel" data-bf="kind">${Object.keys(BILL_LABEL).map(k => `<option value="${k}" ${k === v.kind ? 'selected' : ''}>${BILL_LABEL[k]}</option>`).join('')}</select>`)}
+        ${f('left', 'Meses restantes (opcional)', `<input id="bf-${T}-left" class="vc-in" type="number" inputmode="numeric" min="1" max="240" step="1" data-bf="left" value="${left}" placeholder="sem fim">`)}
+        <label class="vc-chk" for="bf-${T}-active"><input id="bf-${T}-active" type="checkbox" data-bf="active" ${v.active ? 'checked' : ''}> Conta ativa</label>
+        ${hint ? `<p class="vc-hint">${esc(hint)}</p>` : ''}
+        <span class="vc-err" role="alert" data-bf-err></span>
+        <button type="button" class="vc-act is-pri" data-bill-save="${esc(key)}">Salvar</button>
+        ${b ? `<button type="button" class="vc-act is-del" data-bill-del="${esc(key)}">Excluir</button>` : `<button type="button" class="vc-act" data-bill-cancel>Cancelar</button>`}
+      </div>`;
+    }
     function renderVenc(empty) {
       const sec = $('venc'), body = $('venc-body'), tot = $('venc-total');
       sec.classList.toggle('hidden', empty);
-      if (empty) { body.innerHTML = ''; tot.textContent = ''; return; }
       const now = new Date(), today = isoDate(now), mes = now.toLocaleDateString('pt-BR', { month: 'long' });
-      const items = state.demo ? [] : detectDues(today);
-      const left = r2(items.filter(x => x.date.slice(0, 7) === today.slice(0, 7) && !x.late).reduce((a, x) => a + x.amount, 0));
-      tot.textContent = !items.length ? '' : left > 0 ? `Ainda vence em ${mes}: ${fmt(left)}` : `Nada mais vence em ${mes}`;
-      if (!items.length) { body.innerHTML = `<p class="xp-muted">${state.demo ? 'Importe seu extrato para ver os vencimentos.' : 'Ainda não achei contas que se repetem todo mês. Importe 2 meses ou mais de extrato.'}</p>`; return; }
+      if (empty) { body.innerHTML = ''; tot.textContent = ''; vcWarn = []; renderAlert(); return; }
+      ensureBills(today);
+      const B = !state.demo && state.bills, items = dueList(today);
+      vcWarn = B ? warnList(items, B.lead) : [];
+      vcSig = today + '|' + vcWarn.map(x => x.key).join(',');
+      $('venc-tools').hidden = $('venc-add').hidden = !B;
+      if (B) {
+        $('venc-lead').value = String(B.lead);
+        const nb = $('venc-notif'), has = typeof Notification !== 'undefined', on = has && Notification.permission === 'granted' && lsx.get(K_NOTIF) === '1';
+        nb.hidden = !has; nb.setAttribute('aria-pressed', on);
+        nb.textContent = on ? 'Avisos no aparelho: ligados' : has && Notification.permission === 'denied' ? 'Avisos bloqueados no navegador' : 'Avisos no aparelho';
+      }
+      const inMonth = items.filter(x => x.date.slice(0, 7) === today.slice(0, 7) && !x.late), left = r2(inMonth.reduce((a, x) => a + (x.amount || 0), 0)), nov = inMonth.filter(x => x.amount == null).length;
+      tot.textContent = !items.length ? '' : (left > 0 ? `Ainda vence em ${mes}: ${fmt(left)}` : nov ? `Ainda vence em ${mes}` : `Nada mais vence em ${mes}`) + (nov ? ` · ${nov} sem valor` : '');
+      renderAlert(); notifyDue(vcWarn, today);
+      const off = B ? B.items.filter(b => !items.some(x => x.bill === b)) : [];
       const chip = x => x.late ? ['atrasado?', 'is-late'] : x.days === 0 ? ['hoje', 'is-hoje'] : [`em ${x.days} ${x.days === 1 ? 'dia' : 'dias'}`, ''];
       const row = x => {
         const [c, cl] = chip(x), open = vencOpen === x.key, id = 'vc-' + items.indexOf(x);
+        const val = x.amount == null ? '—' : esc(fmt(x.amount)) + (x.fee ? `<span class="vc-fee"> (+${esc(fmtShort(x.fee))} se atrasar)</span>` : '');
+        const lab = [BILL_LABEL[x.kind] || DUE_KIND[x.kind], x.bill ? 'manual' : '', x.manual ? 'dia ajustado' : '', x.parc, x.bill && x.est ? 'confirmar dia' : ''].filter(Boolean).join(' · ');
         return `<li class="vc-item"><button type="button" class="vc-btn" data-vc="${esc(x.key)}" aria-expanded="${open}" aria-controls="${id}" title="${esc(x.name)}">
-          <span class="vc-d">${x.est ? '~' : ''}${x.date.slice(8)}/${x.date.slice(5, 7)}</span>
-          <span><span class="vc-n">${esc(x.name)}</span><span class="vc-s"><span class="vc-chip ${cl}">${c}</span><span>${DUE_KIND[x.kind]}${x.manual ? ' · dia ajustado' : ''}</span></span></span>
-          <span class="vc-v">${esc(fmt(x.amount))}</span></button>
-          <div class="vc-edit" id="${id}" ${open ? '' : 'hidden'}><label for="${id}-in">Dia do mês</label>
+          <span class="vc-d">${x.est ? '~' : ''}${bdmy(x.date)}</span>
+          <span><span class="vc-n">${esc(x.name)}</span><span class="vc-s"><span class="vc-chip ${cl}">${c}</span>${x.amount == null ? '<span class="vc-chip is-info">informe o valor</span>' : ''}<span>${esc(lab)}</span></span></span>
+          <span class="vc-v">${val}</span></button>
+          <div class="vc-edit" id="${id}" ${open ? '' : 'hidden'}>${x.bill ? (open ? billForm(x.bill, x.key) : '') : `<label for="${id}-in">Dia do mês</label>
             <input id="${id}-in" class="vc-in" type="number" inputmode="numeric" min="1" max="31" step="1" value="${x.day}" data-vc-in="${esc(x.key)}">
             <button type="button" class="vc-act is-pri" data-vc-save="${esc(x.key)}">Salvar</button>
             ${x.manual ? `<button type="button" class="vc-act" data-vc-auto="${esc(x.key)}">Voltar ao automático</button>` : ''}
-            ${open && vencErr ? `<span class="vc-err" role="alert">${vencErr}</span>` : ''}</div></li>`;
+            ${open && vencErr ? `<span class="vc-err" role="alert">${vencErr}</span>` : ''}`}</div></li>`;
       };
+      const offRow = (b, i) => {
+        const key = 'bill:' + b.id, open = vencOpen === key, id = 'vo-' + i;
+        return `<li class="vc-item"><button type="button" class="vc-btn" data-vc="${esc(key)}" aria-expanded="${open}" aria-controls="${id}" title="${esc(b.name)}">
+          <span class="vc-d">—</span><span><span class="vc-n">${esc(b.name)}</span><span class="vc-s"><span>${b.active ? 'encerrada' : 'pausada'} · manual</span></span></span>
+          <span class="vc-v">${b.amount == null ? '—' : esc(fmt(b.amount))}</span></button><div class="vc-edit" id="${id}" ${open ? '' : 'hidden'}>${open ? billForm(b, key) : ''}</div></li>`;
+      };
+      const novo = vencOpen === 'bill:new' ? `<div class="vc-edit" id="vc-new">${billForm(null, 'bill:new')}</div>` : '';
+      if (!items.length && !off.length) { body.innerHTML = novo + `<p class="xp-muted">${state.demo ? 'Importe seu extrato para ver os vencimentos.' : 'Ainda não achei contas que se repetem todo mês. Importe 2 meses ou mais de extrato.'}</p>`; return; }
       const vis = items.slice(0, 8), more = items.slice(8);
-      body.innerHTML = `<ul>${vis.map(row).join('')}</ul>` + (more.length ? `<details id="venc-more" ${vencAll ? 'open' : ''}><summary>Ver todos (${items.length})</summary><ul>${more.map(row).join('')}</ul></details>` : '');
+      body.innerHTML = novo + (items.length ? `<ul>${vis.map(row).join('')}</ul>` : '') + (more.length ? `<details id="venc-more" ${vencAll ? 'open' : ''}><summary>Ver todos (${items.length})</summary><ul>${more.map(row).join('')}</ul></details>` : '')
+        + (off.length ? `<details id="venc-off" ${off.some(b => vencOpen === 'bill:' + b.id) ? 'open' : ''}><summary>Pausadas ou encerradas (${off.length})</summary><ul>${off.map(offRow).join('')}</ul></details>` : '');
     }
     function setDueDay(key, v) {   // v: 1..31 ou null (volta ao automático); false se inválido
       if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 31)) return false;
       if (v === null) delete state.dueDay[key]; else state.dueDay[key] = v;
       save(); return true;
     }
+    function saveBill(key, f) {   // f: formulário; devolve mensagem de erro ou ''
+      const g = n => f.querySelector(`[data-bf="${n}"]`), name = g('name').value.trim().replace(/\s+/g, ' '), day = g('day').value.trim();
+      const amount = parseMoney(g('amount').value), fee = parseMoney(g('fee').value), left = g('left').value.trim(), kind = g('kind').value;
+      if (!name) return 'Informe o nome da conta.';
+      if (!/^\d{1,2}$/.test(day) || +day < 1 || +day > 31) return 'Use um dia de 1 a 31.';
+      if (Number.isNaN(amount)) return 'Valor inválido. Deixe vazio para informar depois.';
+      if (Number.isNaN(fee)) return 'Multa inválida. Deixe vazio se não houver.';
+      if (left && (!/^\d{1,3}$/.test(left) || +left < 1 || +left > 240)) return 'Meses restantes: número de 1 a 240, ou deixe vazio.';
+      if (!BILL_LABEL[kind]) return 'Escolha o tipo.';
+      const today = isoDate(new Date()), B = state.bills;
+      let b = key === 'bill:new' ? null : B.items.find(x => 'bill:' + x.id === key);
+      if (key !== 'bill:new' && !b) return 'Conta não encontrada.';
+      const old = b && b.from ? billNext(b, today) : null, shown = old ? b.n - old.idx : null, ended = b && b.from && !old;
+      if (!b) { b = { id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), from: null, n: null, numbered: false }; B.items.push(b); }
+      Object.assign(b, { name, kind, day: +day, amount, fee: fee || 0, active: g('active').checked, confirmDay: false });
+      if (!left) { if (!ended) { b.from = null; b.n = null; b.numbered = false; } }
+      else if (+left !== shown) { b.from = billNext({ day: b.day }, today).ym; b.n = +left; b.numbered = false; }
+      return save() ? '' : 'Não consegui salvar neste navegador.';
+    }
     $('venc-body').addEventListener('click', e => {
-      const t = e.target, btn = t.closest('[data-vc]'), sv = t.closest('[data-vc-save]'), au = t.closest('[data-vc-auto]');
-      if (btn) { vencOpen = vencOpen === btn.dataset.vc ? null : btn.dataset.vc; vencErr = ''; render(); (document.querySelector(vencOpen ? `[data-vc-in="${CSS.escape(vencOpen)}"]` : `[data-vc="${CSS.escape(btn.dataset.vc)}"]`) || {}).focus?.(); }
+      const t = e.target, btn = t.closest('[data-vc]'), sv = t.closest('[data-vc-save]'), au = t.closest('[data-vc-auto]'), bs = t.closest('[data-bill-save]'), bd = t.closest('[data-bill-del]');
+      if (btn) {
+        vencOpen = vencOpen === btn.dataset.vc ? null : btn.dataset.vc; vencErr = ''; render();
+        const q = s => document.querySelector(s), k = vencOpen && CSS.escape(vencOpen);
+        (vencOpen && (q(`[data-bill-form="${k}"] [data-bf="name"]`) || q(`[data-vc-in="${k}"]`)) || q(`[data-vc="${CSS.escape(btn.dataset.vc)}"]`) || {}).focus?.();
+      } else if (bs) {
+        const f = bs.closest('[data-bill-form]'), err = saveBill(bs.dataset.billSave, f);
+        if (err) { f.querySelector('[data-bf-err]').textContent = err; return; }
+        vencOpen = null; render(); toast('Conta fixa salva');
+      } else if (bd) {
+        if (!bd.dataset.armed) { bd.dataset.armed = '1'; bd.textContent = 'Tocar de novo para excluir'; setTimeout(() => { if (bd.isConnected) { delete bd.dataset.armed; bd.textContent = 'Excluir'; } }, 4000); return; }
+        state.bills.items = state.bills.items.filter(b => 'bill:' + b.id !== bd.dataset.billDel); save(); vencOpen = null; render(); toast('Conta fixa excluída');
+      } else if (t.closest('[data-bill-cancel]')) { vencOpen = null; render(); }
       else if (sv) {
         const raw = document.querySelector(`[data-vc-in="${CSS.escape(sv.dataset.vcSave)}"]`).value;
         if (!/^\d{1,2}$/.test(raw.trim()) || !setDueDay(sv.dataset.vcSave, +raw)) { vencErr = 'Use um dia de 1 a 31.'; renderVenc(false); return; }
         vencOpen = null; vencErr = ''; render();
       } else if (au) { setDueDay(au.dataset.vcAuto, null); vencOpen = null; render(); }
     });
-    $('venc-body').addEventListener('keydown', e => { const i = e.target.closest('[data-vc-in]'); if (i && e.key === 'Enter') { e.preventDefault(); document.querySelector(`[data-vc-save="${CSS.escape(i.dataset.vcIn)}"]`).click(); } });
+    $('venc-body').addEventListener('keydown', e => {
+      const i = e.target.closest('[data-vc-in]'), b = e.target.closest('[data-bf]');
+      if (i && e.key === 'Enter') { e.preventDefault(); document.querySelector(`[data-vc-save="${CSS.escape(i.dataset.vcIn)}"]`).click(); }
+      else if (b && e.key === 'Enter' && b.type !== 'checkbox' && b.tagName !== 'SELECT') { e.preventDefault(); b.closest('[data-bill-form]').querySelector('[data-bill-save]').click(); }
+    });
     $('venc-body').addEventListener('toggle', e => { if (e.target.id === 'venc-more') vencAll = e.target.open; }, true);
+    $('venc-add').addEventListener('click', () => {
+      vencOpen = vencOpen === 'bill:new' ? null : 'bill:new'; render();
+      const n = document.querySelector('[data-bill-form="bill:new"] [data-bf="name"]'); if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); }
+    });
+    $('venc-lead').addEventListener('change', e => { const v = +e.target.value; if (state.bills && [1, 3, 7].includes(v)) { state.bills.lead = v; save(); render(); } });
+    $('venc-notif').addEventListener('click', async () => {
+      if (typeof Notification === 'undefined') return;
+      if (lsx.get(K_NOTIF) === '1' && Notification.permission === 'granted') { lsx.set(K_NOTIF, '0'); toast('Avisos no aparelho desligados'); }
+      else if (Notification.permission === 'denied') toast('O navegador bloqueou os avisos. Libere nas configurações do site.');
+      else {   // o pedido de permissão só acontece neste toque
+        const r = Notification.permission === 'granted' ? 'granted' : await new Promise(res => { try { const p = Notification.requestPermission(res); p && p.then && p.then(res); } catch (e) { res('denied'); } });
+        if (r === 'granted') { lsx.set(K_NOTIF, '1'); toast('Avisos ligados. Eles aparecem quando você abre o app.'); } else toast('Sem permissão, os avisos ficam só dentro do app.');
+      }
+      render();
+    });
+    $('venc-alert-x').addEventListener('click', () => { lsx.set(K_HIDE, vcSig); $('venc-alert').classList.add('hidden'); });
+    $('venc-alert-t').addEventListener('click', e => { e.preventDefault(); if (matchMedia('(max-width: 767px)').matches) window.__abas && window.__abas.abrir('venc'); else $('venc').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
     // Resumo rápido do mês (celular): só reaproveita valores já calculados — d.income, bnplData (parcelas), d.subsDue e #safe.
     function renderResumoRapido(d, empty) {
@@ -1476,6 +1707,7 @@
       $('rr-due-l').textContent = 'A pagar em ' + mes;
       $('rr-due').textContent = fmt(r2(parc + d.subsDue));
       $('rr-due-s').textContent = `parcelas ${fmt(parc)} · assinaturas ${fmt(d.subsDue)}`;
+      $('rr-due-n').textContent = vcWarn[0] ? `próximo: ${shortName(vcWarn[0].name)} dia ${bdmy(vcWarn[0].date)}` : '';
       $('rr-free').textContent = $('safe').textContent;
       $('rr-free-row').hidden = d.nowTotal === null;
     }
@@ -2422,7 +2654,7 @@
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
     if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, syncLine, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
     // ---- /SIMPLEFIN ----
-    if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, detectDues, setDueDay, setMonth: m => { viewMonth = m; render(); } };
+    if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, detectDues, dueList, parseMoney, setDueDay, setMonth: m => { viewMonth = m; render(); } };
 
     // ---------- GRÁFICO ----------
     try {
