@@ -114,6 +114,10 @@
     .pc-row .pc-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
     .pc-row .pc-amt { flex-shrink: 0; white-space: nowrap; font-weight: 700; text-align: right; }
     .pc-row .xp-muted { display: block; overflow-wrap: anywhere; }
+    .pc-hero { display: block; margin: 1rem 0 .25rem; padding: .875rem 1rem; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+    .pc-hero-l { display: block; font-size: .875rem; font-weight: 600; color: #cbd5e1; }
+    .pc-hero-v { display: block; font-size: 2rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; color: #f8fafc; overflow-wrap: anywhere; }
+    .pc-hero-m { display: block; font-size: .75rem; color: #94a3b8; }
     .pc-sum { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
     .xp .xp-full { display: none; }   /* texto corrido antigo: fica só no DOM (testes); a leitura é o bloco .xp-lean */
     .xp .xp-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -1028,11 +1032,11 @@
       const intro = '<p>Parcelamento é quando você paga uma compra em vezes; cada cobrança abaixo é uma parcela que já saiu da conta.</p>';
       if (!x.groups.length) { body.innerHTML = intro + '<p class="xp-muted">Nenhum parcelamento encontrado nos seus extratos</p>'; return; }
       const dm = s => s.slice(8) + '/' + s.slice(5, 7);
-      const per = parcWin === 1 ? monthLabel(d.cur) : 'os últimos 3 meses';
       const rows = x.groups.map(e => `<li class="pc-row" title="${esc(e.name)}"><span class="pc-l"><span class="pc-name">${esc(e.name)}</span><span class="xp-muted">${e.n} ${e.n === 1 ? 'cobrança' : 'cobranças'} · última em ${dm(e.last)} · média ${esc(fmt(e.avg))}</span></span><span class="pc-amt">${esc(fmt(e.total))}</span></li>`).join('');
       const share = x.pct === null ? 'sem entradas para comparar' : `${Math.round(x.pct)}% do que entrou`;
-      const sum_ = parcWin === 1 ? `Comprometido com parcelas em ${esc(monthLabel(d.cur))}: <strong>${esc(fmt(x.total))}</strong> (${share}).` : `Comprometido com parcelas em ${per}: <strong>${esc(fmt(x.total))}</strong>, em média <strong>${esc(fmt(x.monthly))}</strong> por mês (${share}).`;
-      body.innerHTML = `${intro}<p>${sum_}</p><ul>${rows}</ul>${x.over ? '<p class="xp-alert" role="note">Atenção: as parcelas passam de 15% do que entrou. Vale evitar novos parcelamentos até aliviar esse total.</p>' : x.pct === null ? '<p class="xp-alert" role="note">Há parcelas e nenhuma entrada para comparar.</p>' : ''}`;
+      const heroL = parcWin === 1 ? `Parcelas em ${monthDate(d.cur).toLocaleDateString('pt-BR', { month: 'long' })}` : 'Parcelas nos últimos 3 meses';
+      const hero = `<div class="pc-hero"><span class="pc-hero-l">${heroL}</span><span class="pc-hero-v">${esc(fmt(x.total))}</span><span class="pc-hero-m">${share}${parcWin === 1 ? '' : ` · média ${esc(fmt(x.monthly))} por mês`}</span></div>`;
+      body.innerHTML = `${hero}${intro}<ul>${rows}</ul>${x.over ? '<p class="xp-alert" role="note">Atenção: as parcelas passam de 15% do que entrou. Vale evitar novos parcelamentos até aliviar esse total.</p>' : x.pct === null ? '<p class="xp-alert" role="note">Há parcelas e nenhuma entrada para comparar.</p>' : ''}`;
     }
     function renderExplain(d, empty) {
       const sec = $('explain'), body = $('xp-body');
