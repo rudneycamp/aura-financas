@@ -541,14 +541,14 @@
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const CATS = { moradia: '🏠 Moradia', alimentacao: '🛒 Alimentação', lazer: '🎮 Lazer & Viagem', transporte: '🚗 Transporte', outros: '🧾 Outros',
-                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', ia: '🤖 IA (Anthropic, OpenAI...)', compras: '🛍️ Compras', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
+                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', assinaturas: '🔁 Assinaturas', compras: '🛍️ Compras', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
                    saques: '🏧 Saques em dinheiro', pessoas: '💸 Pagamentos a pessoas (Zelle)' };   // as 5 antigas primeiro (ordem posicional preservada)
     const CORE = ['moradia', 'alimentacao', 'lazer', 'transporte', 'outros'];   // categorias antigas: sempre têm teto/envelope; as novas só aparecem quando usadas
     const EXP = Object.keys(CATS);
     const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
     const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
     const catName = k => plain(CATS[k]);
-    const CATV = 12;   // versão das regras (12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const CATV = 13;   // versão das regras (12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
     const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte', 'gasolina', 'carros', 'roupas'].includes(k));   // onde recorrências (assinaturas) são procuradas
     // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
     const TRANSFER_RE = new RegExp([
@@ -569,7 +569,7 @@
       ['seguros',     /direct auto|auto ins|car insurance|insurance|\bins\b premium|geico|state farm|progressive ins|allstate|farmers ins|liberty mutual|lemonade|assurant|renters? ins/i],   // seguros (carro, casa, vida): categoria própria; plano de saúde (Oscar) fica em Saúde, que vem antes
       ['moradia',     /\brent\b(?!\s+a\s+car)|natural gas|gas (bill|co\b|company|service)|teco|res ?prop|mortgage|apartment|\bhoa\b|\belectric\b|duke energy|\bfpl\b|\bwater\b|utilit|comcast|xfinity|spectrum|insurance|geico|state farm|\bat&t\b|verizon|t-mobile|orlando utilities|waste management|home depot|\blowe'?s\b|mini sto|self.?storage|public storage|extra space|cubesmart/i],   // guardamento é custo fixo da casa
       ['gasolina',    /\bshell\b|exxon|\bmobil\b|chevron|\bbp\b|\bbp#|sunoco|wawa|racetrac|race trac|7-?\s?eleven|circle k|speedway (#|\d|llc|gas)|valero|texaco|marathon (petroleum|gas|oil|#|\d)|citgo|murphy (usa|express)|quik ?trip|\bqt\b ?\d|sheetz|buc-?ee|\bpilot (travel|flying|#|\d)|flying j|love'?s travel|casey'?s|kwik (trip|star)|thorntons|cumberland farms|gulf oil|phillips 66|conoco|\barco\b|\bampm\b|costco (gas|fuel)|sam'?s (club )?fuel|(wm|wal-?mart) fuel|\bgas station\b|(?<!natural )(?<!nat )\bgas\b(?! (bill|co\b|company|service))|\bfuel\b|fastrac|circle ?k(ey)?|murphy ?(atwal|usa|express)|\brebel\b|rotten robbie|royal farms|maverik|holiday station|getgo|go-?mart/i],
-      ['ia',          /anthropic|claude\.ai|openai|chatgpt|midjourney|perplexity|\bcursor\b|github copilot|elevenlabs|replit|lovable|runway ?ml|\bx\.ai\b|google gemini|suno\.|hugging ?face|abacus\.ai|oreate/i],
+      ['assinaturas', /anthropic|claude\.ai|openai|chatgpt|midjourney|perplexity|\bcursor\b|github copilot|elevenlabs|replit|lovable|runway ?ml|\bx\.ai\b|google gemini|suno\.|hugging ?face|abacus\.ai|oreate/i],
       ['amazon',      /amazon|amzn/i],
       ['compras',     /cash ?app|square cash|venmo/i],   // Cash App/Venmo (saída ou entrada): não são transferência própria (TRANSFER_RE os exclui); entrada só vira 'receita' se INCOME_RE casar, senão 'compras' (abate)
       ['roupas',      /carter'?s|old navy|\bgap (outlet|kids|factory|inc|stores?)\b|\bthe gap\b|h&m|\bzara\b|\bnike\b|adidas|ross dress|tj ?maxx|marshalls|burlington|kohl'?s|macy'?s|children'?s place|gymboree|shein|forever 21|american eagle|hollister|aeropostale|nordstrom|skechers|foot ?locker|shoe carnival|fashion nova|hanes|under armour|lululemon|uniqlo|primark|\btemu\b|\bdsw\b|payless shoe|\bjustice (stores?|clothing|#)|once upon a child|ross stores|oshkosh/i],
@@ -625,6 +625,11 @@
     let state;
     try {
       const raw = localStorage.getItem(KEY), s = raw && JSON.parse(raw);
+      if (s && Array.isArray(s.txs)) {   // categoria 'ia' foi extinta: manual/escolhida à mão -> assinaturas; o resto é recategorizado pelas regras
+        for (const t of s.txs) if (t && t.cat === 'ia') t.cat = (t.src === 'manual' || t.catMan) ? 'assinaturas' : (typeof t.desc === 'string' && typeof t.amount === 'number' ? categorize(t.desc, t.amount) : 'outros');
+        if (s.learned && typeof s.learned === 'object') for (const k of Object.keys(s.learned)) if (s.learned[k] === 'ia') s.learned[k] = 'assinaturas';
+        if (s.caps && s.caps.ia !== undefined) delete s.caps.ia;
+      }
       if (valid(s)) state = s;
       else { if (raw) { try { localStorage.setItem(KEY + '-backup', raw); } catch (e) {} } state = seed(); }
     } catch (e) { state = seed(); }
@@ -633,7 +638,7 @@
       if (!state.demo) for (const t of state.txs) {
         if (!['outros', 'transporte', 'alimentacao', 'moradia', 'lazer', 'roupas'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
         const c = categorize(t.desc, t.amount); if (t.cat === 'roupas') { if (c === 'dividas') t.cat = c; continue; }   // v12: 'roupas' só migra para Zip (ZIP* loja) → dívidas
-        if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'ia', 'compras'].includes(c))) t.cat = c;
+        if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'assinaturas', 'compras'].includes(c))) t.cat = c;
       }
       if (!state.demo) for (const t of state.txs) if (t.cat !== 'transfer' && t.src !== 'manual' && !t.catMan && TRANSFER_RE.test(ruleDesc(t.desc))) t.cat = 'transfer';   // v6: transferências próprias salvas como renda/gasto
       if (!state.demo) pairTransfers(state.txs);
@@ -674,21 +679,28 @@
     const inBalance = t => acctOf(t) === 'checking';                       // compras do CSV do cartão não mexem no saldo da conta corrente
     const acctSum = a => sum(state.txs.filter(t => acctOf(t) === a));
     const realTxsIn = m => state.txs.filter(t => monthOf(t) === m && isReal(t));
+    const SUB_BRANDS = /anthropic|claude\.ai|openai|chatgpt|netflix|spotify|hulu|disney|hbo|max\.com|youtube|apple\.com\/bill|itunes|icloud|google one|google storage|amazon prime|prime video|audible|peacock|paramount|adobe|dropbox|microsoft 365|msft|office 365|github|cursor|midjourney|perplexity|canva|notion|zoom|duolingo|planet fitness|sirius|nytimes|1password|lastpass|grammarly|openrouter/i;   // marcas de assinatura conhecidas: bastam 2 cobranças
+    const subKey = d => { const m = d.match(SUB_BRANDS); return m ? 'brand:' + m[0].toLowerCase() : d.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18); };
+    function nextCharge(last, paid, cur) {   // estimativa: mesmo dia, neste mês (ainda não cobrada) ou no seguinte (já paga)
+      let [y, m] = (cur || last.slice(0, 7)).split('-').map(Number); if (paid) { m++; if (m > 12) { m = 1; y++; } }
+      const dim = new Date(y, m, 0).getDate(), d = Math.min(+last.slice(8, 10), dim);
+      return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+    }
     function detectSubs(curMonth) {
       const g = Object.create(null);   // sem protótipo: descrições como 'constructor' não podem colidir
       for (const t of state.txs) {
         if (t.amount >= 0 || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
-        const k = t.desc.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18);
+        const k = subKey(t.desc);
         if (!k) continue;
-        const e = g[k] || (g[k] = { months: new Set(), last: t });
+        const e = g[k] || (g[k] = { months: new Set(), last: t, brand: k.startsWith('brand:') });
         e.months.add(monthOf(t)); (e.amts || (e.amts = [])).push(-t.amount);
         if (t.date >= e.last.date) e.last = t;
       }
       const newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
       const stable = e => { const la = -e.last.amount; return e.amts.every(a => Math.abs(a - la) <= .1 * la); };
       const recent = e => (Date.parse(newest) - Date.parse(e.last.date)) / 864e5 <= 45;
-      return Object.values(g).filter(e => e.months.size >= 3 && recent(e) && stable(e))
-        .map(e => ({ name: e.last.desc, amount: -e.last.amount, paid: e.months.has(curMonth) }))
+      return Object.values(g).filter(e => e.months.size >= (e.brand ? 2 : 3) && recent(e) && stable(e))
+        .map(e => ({ name: e.last.desc, amount: -e.last.amount, paid: e.months.has(curMonth), next: nextCharge(e.last.date, e.months.has(curMonth), curMonth) }))
         .sort((a, b) => b.amount - a.amount).slice(0, 5);
     }
 
@@ -764,6 +776,7 @@
     function subName(raw) {   // nome curto p/ listas de assinaturas: só a marca, sem códigos/iniciais/pessoas; o nome completo vai no title
       let s = cleanDesc(raw).split(' — ')[0].replace(/\s+/g, ' ').trim();
       if (/^midland credit/i.test(s)) return 'Midland Credit';
+      if (/anthropic|claude\.ai/i.test(s)) return 'Anthropic · Claude';
       let w = s.split(' ').filter(x => !/\d/.test(x) && !/^[#*]/.test(x));
       const i = w.findIndex((x, j) => j >= 2 && /^[A-Za-z]\.?$/.test(x));   // inicial de pessoa (ex. "M Bass")
       if (i > 0) w = w.slice(0, i);
@@ -787,7 +800,7 @@
       [/compra/, 'Pagamentos por Cash App e Venmo e outras compras avulsas.'],
       [/roupa/, 'Roupas e calçados.'],
       [/carros/, 'Lavagem, peças, óleo, pneus e oficina.'],
-      [/\bia\b|anthropic/, 'Ferramentas de inteligência artificial (Claude, ChatGPT...).'],
+      [/assinatura|anthropic/, 'Serviços cobrados todo mês ou todo ano (Claude, ChatGPT, streaming...)'],
       [/seguro|insurance/, 'Seguro do carro, da casa e outros seguros (Direct Auto, Geico, State Farm...).'],
       [/gas station|gasolina/, 'Postos de gasolina (Shell, 7-Eleven, Wawa, RaceTrac, Circle K...).'],
       [/transporte/, 'Pedágio, estacionamento e apps de transporte.'],
@@ -1038,11 +1051,11 @@
 
 
       $('subs-total').textContent = d.subs.length ? fmt(r2(d.subs.reduce((a, s) => a + s.amount, 0))) + '/mês' : '';
-      $('subs-note').textContent = state.demo ? 'Exemplos de demonstração' : 'Detectadas em 3 meses ou mais de histórico';
+      $('subs-note').textContent = state.demo ? 'Exemplos de demonstração' : 'Marcas conhecidas em 2 meses; demais em 3 meses ou mais';
       $('subs').innerHTML = d.subs.length ? d.subs.map(s => `
         <div class="sub-row p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex justify-between items-center gap-3">
           <div class="min-w-0 flex-1"><p class="sub-name text-sm font-bold text-white truncate" title="${esc(s.name)}" aria-label="${esc(s.name)}">${esc(subName(s.name))}</p>
-          <p class="text-xs text-slate-400 truncate">${s.note ? esc(s.note) : s.paid ? 'Já paga neste mês' : 'Ainda não cobrada neste mês'}</p></div>
+          <p class="text-xs text-slate-400 truncate">${s.note ? esc(s.note) : (s.paid ? 'Já paga neste mês' : 'Ainda não cobrada neste mês') + (s.next ? ' · próx. ~' + s.next : '')}</p></div>
           <p class="sub-price text-sm font-bold text-white font-num shrink-0 whitespace-nowrap text-right">${fmt(s.amount)}</p>
         </div>`).join('') : '<p class="text-sm text-slate-400">Nenhuma assinatura detectada ainda.</p>';
 
