@@ -763,10 +763,10 @@
                    saques: '🏧 Saques em dinheiro', pessoas: '💸 Pagamentos a pessoas (Zelle)' };   // as 5 antigas primeiro (ordem posicional preservada)
     const CORE = ['moradia', 'alimentacao', 'lazer', 'transporte', 'outros'];   // categorias antigas: sempre têm teto/envelope; as novas só aparecem quando usadas
     const EXP = Object.keys(CATS);
-    const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
-    const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
+    const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência', return: 'Return (devolvido)' };   // 'return' fica fora de EXP: não é renda nem categoria de gasto, só abate o que saiu
+    const plain = l => l.replace(/^[^\p{L}\p{N}\s]+\s+/u, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
     const catName = k => plain(CATS[k]);
-    const CATV = 13;   // versão das regras (12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const CATV = 14;   // versão das regras (14 = categoria return; 13 = ...; 12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
     const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte', 'gasolina', 'carros', 'roupas'].includes(k));   // onde recorrências (assinaturas) são procuradas
     // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
     const TRANSFER_RE = new RegExp([
@@ -797,19 +797,27 @@
       ['lazer',       /netflix|spotify|hulu|disney|\bhbo\b|youtube|\bamc\b|cinema|theat|\bsteam\b|playstation|xbox|airline|\bdelta air|united air|southwest|hotel|airbnb|marriott|hilton|expedia|apple\.com\/bill|google \*|ticketmaster|stubhub|peacock|paramount|audible|nintendo/i]
     ];
     const INCOME_RE = /zelle payment from|atm\b.*\bdeposit|\bdeposit\b|interest earned|\bpayroll\b|direct dep/i;   // entrada de dinheiro nunca vira "reembolso" de um gasto
+    // devolução/estorno de loja (entrada que abate gasto): nunca renda. 'credit' sozinho não basta; pessoas (Zelle/Cash App/Venmo) e restituição de imposto ficam de fora
+    const RETURN_RE = /\b(returns?|returned|refunds?|refunded|reversals?|reversed|charge ?backs?)\b|\b(purchase|merchandise|merchant|store|card|pos) credit\b|\bcredit (for )?(purchase|merchandise|merchant)\b|\badj(ustment)?\b/i;
+    const NOT_RETURN_RE = /zelle|cash ?app|square cash|venmo|\b(tax|irs|treas\w*)\b/i;
+    const isReturn = (d, amount) => amount > 0 && !TRANSFER_RE.test(d) && !INCOME_RE.test(d) && !NOT_RETURN_RE.test(d) && RETURN_RE.test(d);
     const ruleDesc = d => String(d).replace(/\bx{3,}\w*/gi, ' ').replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ');   // ignora máscaras XXXX e datas do banco
     const categorize = (desc, amount) => {
       const d = ruleDesc(desc);
+      if (isReturn(d, amount)) return 'return';
       if (amount > 0 && !RULES[0][1].test(d) && INCOME_RE.test(d)) return 'receita';
       for (const [cat, re] of RULES) if (re.test(d)) return cat;
       if (/zelle (payment )?to\b/i.test(d)) return 'pessoas';
-      if (amount > 0 && /refund|reversal|return|chargeback|credit adj/i.test(d)) return 'outros';   // estorno de loja desconhecida abate gasto, não vira renda
       return amount > 0 ? 'receita' : 'outros';
     };
 
     const norm = d => String(d).toLowerCase().replace(/\d{2,}|#\S+|\*\S*|\b(pos|purchase|debit|card|ach)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
     const learnedCat = d => { const k = norm(d), L = state.learned; return k && L && Object.prototype.hasOwnProperty.call(L, k) && ALL_CATS[L[k]] ? L[k] : null; };
-    const categorize2 = (d, a) => TRANSFER_RE.test(ruleDesc(d)) ? 'transfer' : learnedCat(d) || categorize(d, a);   // transferência própria vence o aprendizado
+    const categorize2 = (d, a) => {
+      if (TRANSFER_RE.test(ruleDesc(d))) return 'transfer';
+      const L = learnedCat(d);
+      return L && (L !== 'return' || a > 0) ? L : categorize(d, a);
+    };   // transferência própria vence o aprendizado
 
     // ---------- ESTADO ----------
     const KEY = 'aura-titanium-v2';
@@ -871,6 +879,7 @@
           if (t.amount > 0 && t.cat !== 'transfer' && t.cat !== 'receita' && INCOME_RE.test(ruleDesc(t.desc))) t.cat = 'receita';
         }
       }
+      if (!state.demo) for (const t of state.txs) if (['receita', 'outros'].includes(t.cat) && t.src !== 'manual' && !t.catMan && !learnedCat(t.desc) && isReturn(ruleDesc(t.desc), t.amount)) t.cat = 'return';   // v14
       state.catv = CATV; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
     state.sav = { base: +(state.sav && state.sav.base) || 0, hasBalance: !!(state.sav && state.sav.hasBalance), balDate: (state.sav && state.sav.balDate) || '', stmtEnd: state.sav && state.sav.stmtEnd, stmtDate: (state.sav && state.sav.stmtDate) || '', fixed: !!(state.sav && state.sav.fixed) };
@@ -939,7 +948,7 @@
     // ---------- VENCIMENTOS ----------
     // Contas mensais a partir dos lançamentos importados: seguro, parcela (BNPL), aluguel, assinatura, dívida recorrente e outras cobranças
     // repetidas no mesmo dia do mês (±3 dias) em 2+ meses. Nada é inventado: sem repetição não há item.
-    const DUE_SKIP = ['alimentacao', 'gasolina', 'transporte', 'carros', 'roupas', 'amazon', 'saques', 'pessoas', 'compras', 'tarifas'];
+    const DUE_SKIP = ['return', 'alimentacao', 'gasolina', 'transporte', 'carros', 'roupas', 'amazon', 'saques', 'pessoas', 'compras', 'tarifas'];
     const RENT_RE = /res ?prop|\brent\b|mortgage|apartment|\bhoa\b/i;
     const DUE_KIND = { seguro: 'seguro', parcela: 'parcela', aluguel: 'aluguel', assinatura: 'assinatura', divida: 'dívida', conta: 'conta' };
     const dayNum = t => +t.date.slice(8, 10);
@@ -1008,10 +1017,12 @@
       return out.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
     }
 
+    const isIncome = t => t.amount > 0 && t.cat !== 'return' && !EXP.includes(t.cat);
     function totals(ts) {
       const net = Object.fromEntries(EXP.map(k => [k, r2(-sum(ts.filter(t => t.cat === k)))]));   // estorno maior que o gasto do mês continua abatendo
       const byCat = Object.fromEntries(EXP.map(k => [k, Math.max(0, net[k])]));
-      return { income: sum(ts.filter(t => t.amount > 0 && !EXP.includes(t.cat))), spent: r2(EXP.reduce((a, k) => a + net[k], 0)), byCat };
+      const rets = ts.filter(t => t.cat === 'return'), ret = sum(rets);   // devolvido: abate o que saiu; não é renda
+      return { income: sum(ts.filter(isIncome)), spent: r2(EXP.reduce((a, k) => a + net[k], 0) - ret), byCat, ret, retN: rets.length };
     }
 
     // ---------- EXPLICAÇÃO ----------
@@ -1139,8 +1150,9 @@
       const newest = state.txs.reduce((x, t) => t.date > x ? t.date : x, '');
       const [y, mo] = m.split('-').map(Number), dim = new Date(y, mo, 0).getDate();
       const partial = newest.slice(0, 7) === m && +newest.slice(8) < dim ? newest : null;
+      const gross = r2(spent + T.ret);   // gasto antes das devoluções: base dos percentuais por categoria
       const top = EXP.map(k => ({ k, v: T.byCat[k] })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5)
-        .map(x => ({ ...x, pct: spent > 0 ? Math.round(x.v / spent * 100) : 0, why: catExplain(x.k) }));
+        .map(x => ({ ...x, pct: gross > 0 ? Math.round(x.v / gross * 100) : 0, why: catExplain(x.k) }));
       const spendTx = list.filter(t => t.amount < 0 && EXP.includes(t.cat));
       const big = spendTx.slice().sort((a, b) => a.amount - b.amount || b.date.localeCompare(a.date)).slice(0, 5);
       const instTx = spendTx.filter(t => INST_RE.test(t.desc) || /d[ií]vida|parcela/i.test(CATS[t.cat] || ''));
@@ -1150,7 +1162,7 @@
       inst.share = income > 0 ? inst.total / income * 100 : null;
       inst.over = inst.total > 0 && (income > 0 ? inst.share > 15 : true);
       const og = {};
-      for (const t of list.filter(t => t.amount > 0 && !EXP.includes(t.cat))) {
+      for (const t of list.filter(isIncome)) {
         const key = originOf(t);
         (og[key] = og[key] || { name: key, n: 0, v: 0 }); og[key].n++; og[key].v = r2(og[key].v + t.amount);
       }
@@ -1161,7 +1173,7 @@
       else if (P && P.spent > 0 && spent - P.spent >= 50 && spent > P.spent * 1.3) alert = `Seus gastos subiram ${Math.round((spent - P.spent) / P.spent * 100)}% em relação a ${monthLabel(prev)} (${fmt(P.spent)} para ${fmt(spent)}).`;
       const pDay = partial ? partial.slice(8) : null;
       const prevSpent = P ? (pDay ? totals(listFor(prev).filter(t => t.date.slice(8) <= pDay)).spent : P.spent) : null;
-      return { tab, month: m, prev, prevSpent, list, T, P, income, spent, net, transfersIn, partial, top, big, inst, origins, alert };
+      return { ret: T.ret, retN: T.retN, tab, month: m, prev, prevSpent, list, T, P, income, spent, net, transfersIn, partial, top, big, inst, origins, alert };
     }
     function explainSentences(x) {
       const mes = monthLabel(x.month), pv = x.prev && monthLabel(x.prev);
@@ -1234,11 +1246,12 @@
         const dif = r2(x.spent - x.prevSpent), when = x.partial ? ', no mesmo período' : '';
         cmpT = dif === 0 ? `Gastos iguais aos de ${mName(x.prev)}${when}.` : `${fmt(Math.abs(dif))} ${dif > 0 ? 'a mais' : 'a menos'} em gastos que em ${mName(x.prev)}${when}.`;
       }
-      const how = [x.transfersIn > 0 ? `Transferências entre suas próprias contas (${fmt(x.transfersIn)}) ficam fora do total: não são renda nem gasto.` : '',
+      const retTxt = x.retN ? `Devolvido: ${fmt(x.ret)} (${x.retN} ${x.retN === 1 ? 'item' : 'itens'})` : '';
+      const how = [retTxt ? `${retTxt}, já abatido dos gastos. Devolução não conta como renda e não muda o saldo.` : '', x.transfersIn > 0 ? `Transferências entre suas próprias contas (${fmt(x.transfersIn)}) ficam fora do total: não são renda nem gasto.` : '',
         x.partial ? `Mês em andamento: dados até ${x.partial.slice(8)}/${x.partial.slice(5, 7)}, então a comparação com o mês anterior pode parecer favorável.` : '',
         tab === 'all' ? '' : `Mostrando só ${nm}.`,
         savNote ? 'Este resumo soma a conta corrente e a poupança.' : ''].filter(Boolean).map(t => `<p class="xp-muted">${esc(t)}</p>`).join('');
-      const lean = `<div class="xp-lean"><ul class="xl-list">${leanRow('Entrou', x.partial ? `${dd} ${dd === 1 ? 'dia' : 'dias'} de ${mName(x.month)}` : mName(x.month), x.income)}${leanRow('Saiu', pctOf(x.spent), x.spent)}${leanRow(x.net >= 0 ? 'Sobrou' : 'Faltou', x.net >= 0 ? pctOf(x.net) : '', Math.abs(x.net))}</ul><p class="xl-cmp">${esc(cmpT)}</p><details class="xl-how"><summary>Como é calculado</summary>${how || '<p class="xp-muted">Entrou e saiu contam só dinheiro de verdade.</p>'}</details></div>`;
+      const lean = `<div class="xp-lean"><ul class="xl-list">${leanRow('Entrou', x.partial ? `${dd} ${dd === 1 ? 'dia' : 'dias'} de ${mName(x.month)}` : mName(x.month), x.income)}${leanRow('Saiu', pctOf(x.spent), x.spent)}${leanRow(x.net >= 0 ? 'Sobrou' : 'Faltou', x.net >= 0 ? pctOf(x.net) : '', Math.abs(x.net))}</ul><p class="xl-cmp">${esc(cmpT)}</p>${retTxt ? `<p class="xl-cmp xp-muted" data-ret-line>${esc(retTxt)}, já abatido do que saiu.</p>` : ''}<details class="xl-how"><summary>Como é calculado</summary>${how || '<p class="xp-muted">Entrou e saiu contam só dinheiro de verdade.</p>'}</details></div>`;
       body.innerHTML = `${lean}<div class="xp-sentences xp-full">${sents}${note}${savNote}</div>
         ${x.alert ? `<div class="xp-alert" role="note"><p><strong>Alerta:</strong> ${esc(x.alert)}</p></div>` : ''}
         <div class="xp-cols">
@@ -1262,7 +1275,7 @@
       if (allMonths.length) for (let [y, mo] = allMonths[0].split('-').map(Number); `${y}-${pad(mo)}` <= latest; mo === 12 ? (y++, mo = 1) : mo++) months.push(`${y}-${pad(mo)}`);
       const cur = viewMonth && months.includes(viewMonth) ? viewMonth : latest;
       const inM = realTxsIn(cur);
-      const { income, spent, byCat } = totals(inM);
+      const { income, spent, byCat, ret, retN } = totals(inM);
       const outflow = ts => r2(-sum(ts.filter(t => t.amount < 0)));
       const knownTotal = (a, b) => a === null && b === null ? null : r2((a || 0) + (b || 0));
       const monthTotals = Object.fromEntries(months.map(m => [m, totals(realTxsIn(m))]));
@@ -1277,7 +1290,7 @@
         checkingBal: state.hasBalance ? balance : null,
         checkingOut: outflow(inCur('checking')),
         savingsBal: savBal,
-        savingsIn: sum(inCur('savings').filter(t => t.amount > 0)),
+        savingsIn: sum(inCur('savings').filter(t => t.amount > 0 && t.cat !== 'return')),
         savingsOut: outflow(inCur('savings'))
       };
       const firstOf = a => state.txs.reduce((m, t) => acctOf(t) === a && (!m || monthOf(t) < m) ? monthOf(t) : m, '');
@@ -1292,7 +1305,7 @@
         return { m, inc: T.income, out: T.spent, net, rate: T.income > 0 ? net / T.income * 100 : null, chk, sav, total: knownTotal(chk, sav) };
       }).reverse();
       const nowTotal = knownTotal(accts.checkingBal, accts.savingsBal);
-      return { cur, latest, months, monthRows, nowTotal, income, spent, byCat, cardUsed, subs, subsDue, balance, chartMonths, accts };
+      return { cur, latest, months, monthRows, nowTotal, income, spent, byCat, ret, retN, cardUsed, subs, subsDue, balance, chartMonths, accts };
     }
 
     // ---------- RENDER ----------
@@ -1315,7 +1328,7 @@
     const catSelect = t => `<select data-cat="${t.id}" class="field" aria-label="Categoria de ${esc(cleanDesc(t.desc) || t.desc)}">${Object.entries(ALL_CATS).map(([c, l]) => `<option value="${c}" ${c === t.cat ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     function envLine(t) {   // uma transação do envelope (mesmos dados de 'Últimas operações')
       const name = cleanDesc(t.desc) || t.desc, ref = t.amount > 0;
-      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref ? ' (estorno)' : ''}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
+      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref && t.cat !== 'return' ? ' (estorno)' : ''}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
         <div class="env-sub"><span>${acctOf(t) === 'savings' ? 'Poupança' : acctOf(t) === 'card' ? 'Cartão' : 'Corrente'}</span>${catSelect(t)}</div></li>`;
     }
     function envDetail(k, d) {   // mesmas regras do envelope (totals): transações reais do mês em análise, as duas contas
@@ -1323,16 +1336,17 @@
       if (!ts.length) return '<p class="env-note">Nenhuma transação neste mês.</p>';
       const g = new Map();
       for (const t of ts) { const n = cleanDesc(t.desc) || t.desc, key = n.toLowerCase(); const e = g.get(key) || { name: n, items: [], net: 0 }; e.items.push(t); e.net = r2(e.net - t.amount); g.set(key, e); }
-      const units = [...g.values()].map(e => (e.items.sort((a, b) => a.amount - b.amount), e)).sort((a, b) => b.net - a.net);
+      const sg = k === 'return' ? -1 : 1;   // devolução: maior valor devolvido primeiro
+      const units = [...g.values()].map(e => (e.items.sort((a, b) => (a.amount - b.amount) * sg), e)).sort((a, b) => (b.net - a.net) * sg);
       const all = allEnv.has(k), shown = all ? units : units.slice(0, ENV_LIMIT);
       const html = shown.map(e => {
         if (e.items.length === 1) return envLine(e.items[0]);
         const gk = k + '|' + e.name.toLowerCase(), o = openGrp.has(gk), gid = 'env-grp-' + k + '-' + units.indexOf(e);
-        return `<li><button type="button" class="env-grp" data-grp="${esc(gk)}" aria-expanded="${o}" aria-controls="${gid}"><i class="fa-solid fa-chevron-right env-chev" aria-hidden="true" style="${o ? 'transform:rotate(90deg)' : ''}"></i><span class="env-n" title="${esc(e.name)}">${esc(e.name)} · ${e.items.length} compras</span><span class="env-v font-num text-rose-400">${esc(fmt(e.net))}</span></button>
+        return `<li><button type="button" class="env-grp" data-grp="${esc(gk)}" aria-expanded="${o}" aria-controls="${gid}"><i class="fa-solid fa-chevron-right env-chev" aria-hidden="true" style="${o ? 'transform:rotate(90deg)' : ''}"></i><span class="env-n" title="${esc(e.name)}">${esc(e.name)} · ${e.items.length} ${k === 'return' ? 'devoluções' : 'compras'}</span><span class="env-v font-num ${k === 'return' ? 'text-emerald-400' : 'text-rose-400'}">${esc(fmt(Math.abs(e.net)))}</span></button>
           <ul id="${gid}" class="env-list env-inner" ${o ? '' : 'hidden'}>${o ? e.items.map(envLine).join('') : ''}</ul></li>`;
       }).join('');
       const more = units.length > ENV_LIMIT ? `<button type="button" class="env-more" data-more="${k}" aria-expanded="${all}">${all ? 'Ver menos' : `Ver todas (${units.length})`}</button>` : '';
-      return `<ul class="env-list">${html}</ul>${more}<div class="env-total"><span>Total do envelope</span><span class="font-num">${esc(fmt(d.byCat[k]))}</span></div>`;
+      return `<ul class="env-list">${html}</ul>${more}<div class="env-total"><span>Total do envelope</span><span class="font-num">${esc(fmt(k === 'return' ? d.ret : d.byCat[k]))}</span></div>`;
     }
 
     function render() {
@@ -1415,6 +1429,17 @@
           <div id="${pid}" class="env-panel" role="region" aria-label="Transações de ${esc(catName(k))}" ${open ? '' : 'hidden'}>${open ? envDetail(k, d) : ''}</div>
         </div>`;
       }).join('');
+      if (d.retN) {   // envelope 'Return (devolvido)': só aparece com devoluções no mês; abre o mesmo drill-down e fica fora da contagem de tetos
+        const open = openEnv.has('return');
+        $('envelopes').insertAdjacentHTML('beforeend', `<div class="space-y-2" data-envcard="return" style="min-width:0">
+          <button type="button" class="env-btn" data-env="return" aria-expanded="${open}" aria-controls="env-panel-return">
+            <span class="env-name text-sm text-slate-100">${esc(ALL_CATS.return)} <span class="xp-muted">${d.retN} ${d.retN === 1 ? 'item' : 'itens'} · abate dos gastos</span></span>
+            <span class="text-teal-300 font-num text-xs whitespace-nowrap env-val">${fmtShort(d.ret)}</span>
+            <i class="fa-solid fa-chevron-right env-chev" aria-hidden="true"></i>
+          </button>
+          <div id="env-panel-return" class="env-panel" role="region" aria-label="Transações de Return (devolvido)" ${open ? '' : 'hidden'}>${open ? envDetail('return', d) : ''}</div>
+        </div>`);
+      }
       const st = $('env-status');
       st.className = 'text-sm font-bold ' + (ok === envKeys.length ? 'text-emerald-400' : 'text-rose-400');
       st.textContent = `${ok} de ${envKeys.length} categorias dentro do limite`;
@@ -1987,7 +2012,7 @@
     function setTxCat(t, v) {
       t.cat = v; t.catMan = true;
       const k = t.src !== 'manual' && norm(t.desc);   // aprende e aplica aos iguais não manuais
-      if (k) { state.learned[k] = v; state.txs.forEach(x => { if (x.src !== 'manual' && norm(x.desc) === k) x.cat = v; }); }
+      if (k) { state.learned[k] = v; state.txs.forEach(x => { if (x.src !== 'manual' && norm(x.desc) === k && (v !== 'return' || x.amount > 0)) x.cat = v; }); }
     }
     $('envelopes').addEventListener('change', e => {
       const s = e.target.closest('[data-cat]'); if (!s) return;
