@@ -79,6 +79,15 @@
     #month-table tr.is-sel > th { box-shadow: inset 3px 0 0 #2dd4bf, 1px 0 0 rgba(255,255,255,.08); }
     #month-table tr.is-sel [aria-current]::before { content: "● "; color: #5eead4; }
     #month-table tr.is-sel [aria-current] { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+    /* Celular: coluna do mês fixa, estreita e opaca (também na linha selecionada, que tinha fundo translúcido e deixava os valores aparecerem por trás). */
+    @media (max-width: 767px) {
+      #month-table td { white-space: nowrap; }
+      #month-table thead th:first-child, #month-table tbody th { width: 5.5rem; min-width: 5.5rem; max-width: 5.5rem; padding-left: .5rem; padding-right: .5rem; box-shadow: 1px 0 0 rgba(255,255,255,.12), 6px 0 8px -4px rgba(0,0,0,.6); }
+      #month-table thead th:first-child { z-index: 3; }
+      #month-table tbody th { z-index: 2; }
+      #month-table tbody th button { display: block; width: 100%; min-height: 44px; padding: .25rem 0; line-height: 1.2; overflow-wrap: anywhere; }
+      #month-table tr.is-sel > th { background: linear-gradient(rgba(45,212,191,.14), rgba(45,212,191,.14)), #0d1a33 !important; box-shadow: inset 3px 0 0 #2dd4bf, 1px 0 0 rgba(255,255,255,.12), 6px 0 8px -4px rgba(0,0,0,.6); }
+    }
     .tab-btn { padding: .55rem 1rem; border-radius: .75rem; font-size: .875rem; font-weight: 700; color: #cbd5e1; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); min-height: 44px; }
     .tab-btn[aria-selected="true"] { background: #2dd4bf; color: #04121f; border-color: #2dd4bf; }
     #month-select, .fix-input, .fix-btn { min-height: 44px; }
