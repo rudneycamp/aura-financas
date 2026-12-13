@@ -37,6 +37,31 @@
     .led-bar-track { background: rgba(255,255,255,.08); border-radius: 6px; height: 8px; }
     .led-bar-fill { height: 8px; border-radius: 6px; background: #1fb09f; transition: width 1s cubic-bezier(.16,1,.3,1); }
     .led-bar-fill.warning { background: #f59e0b; }
+    .env-btn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: .25rem .5rem; border-radius: 12px; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; box-sizing: border-box; max-width: 100%; }
+    .env-btn:hover { background: rgba(255,255,255,.05); }
+    .env-btn:focus-visible, .env-grp:focus-visible, .env-more:focus-visible, .env-line select:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+    .env-btn .env-name { flex: 1 1 auto; min-width: 0; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .env-btn .env-val { flex: 0 0 auto; white-space: nowrap; }
+    .env-chev { flex: 0 0 auto; transition: transform .2s; color: #94a3b8; }
+    .env-btn[aria-expanded="true"] .env-chev { transform: rotate(90deg); }
+    .env-panel { margin-top: .5rem; padding: .5rem; border-radius: 12px; background: rgba(2,6,23,.55); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+    .env-panel[hidden] { display: none; }
+    .env-list { list-style: none; margin: 0; padding: 0; min-width: 0; }
+    .env-line { padding: .35rem 0; border-top: 1px solid rgba(255,255,255,.06); min-width: 0; }
+    .env-list > .env-line:first-child { border-top: 0; }
+    .env-top { display: flex; align-items: baseline; gap: .5rem; min-width: 0; }
+    .env-d { flex: 0 0 auto; font-size: .75rem; color: #94a3b8; }
+    .env-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: #f1f5f9; }
+    .env-v { flex: 0 0 auto; white-space: nowrap; font-weight: 700; font-size: .875rem; }
+    .env-sub { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; font-size: .75rem; color: #94a3b8; }
+    .env-line select { min-height: 44px; max-width: 9rem; font-size: .75rem; padding: .25rem .5rem; width: auto; }
+    .env-grp, .env-more { display: flex; width: 100%; align-items: center; gap: .5rem; min-height: 44px; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; min-width: 0; }
+    .env-more { justify-content: center; color: #67e8f9; font-size: .875rem; font-weight: 700; }
+    .env-grp .env-n { font-weight: 600; }
+    .env-inner { margin: 0 0 .25rem .75rem; padding-left: .5rem; border-left: 2px solid rgba(255,255,255,.1); }
+    .env-total { display: flex; justify-content: space-between; gap: .5rem; padding-top: .5rem; margin-top: .25rem; border-top: 1px solid rgba(255,255,255,.15); font-size: .875rem; font-weight: 800; }
+    .env-note { font-size: .75rem; line-height: 1.35; color: #cbd5e1; margin: 0; overflow-wrap: anywhere; }
+    .env-rev { display: inline-block; padding: 0 .4rem; border-radius: 6px; background: #f59e0b; color: #1c1100; font-size: .7rem; font-weight: 800; }
     .btn-aura { background: #2dd4bf; color: #04121f; border: 0; transition: background .2s; }
     .btn-aura:hover { background: #5eead4; }
     .btn-ghost { border: 1px solid rgba(255,255,255,.18); background: rgba(15,23,42,.7); transition: border-color .2s, color .2s; }
@@ -261,7 +286,6 @@
       <div id="parc-body" aria-live="polite"></div>
     </section>
 
-    <section class="flex flex-nowrap sm:flex-wrap gap-3 sm:justify-center overflow-x-auto pb-1" id="quick" aria-label="Atalhos de lançamento"></section>
 
     <section class="glass-sexy p-6" aria-label="Ver por conta">
       <div id="acct-tabs" role="tablist" aria-label="Ver por conta" class="flex flex-wrap gap-2">
@@ -524,7 +548,7 @@
     const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
     const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
     const catName = k => plain(CATS[k]);
-    const CATV = 7;   // versão das regras (7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const CATV = 8;   // versão das regras (7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
     const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte'].includes(k));   // onde recorrências (assinaturas) são procuradas
     // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
     const TRANSFER_RE = new RegExp([
@@ -607,6 +631,17 @@
       }
       if (!state.demo) for (const t of state.txs) if (t.cat !== 'transfer' && t.src !== 'manual' && !t.catMan && TRANSFER_RE.test(ruleDesc(t.desc))) t.cat = 'transfer';   // v6: transferências próprias salvas como renda/gasto
       if (!state.demo) pairTransfers(state.txs);
+      if (!state.demo) {
+        const looksTr = d => TRANSFER_RE.test(ruleDesc(d)) || /transf|xfer|\b(sav|chk)\b|saving|checking/i.test(d);
+        // atalhos antigos (Café/Gasolina/Cinema) criavam lançamentos manuais sem querer: remove só os de 12/12 com o valor exato do atalho
+        const QJ = { 'Café/Lanche': -15, 'Gasolina': -100, 'Cinema': -90 };
+        state.txs = state.txs.filter(t => !(t.src === 'manual' && t.date === '2026-12-12' && QJ[t.desc] === t.amount));
+        for (const t of state.txs) {
+          if (t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
+          if (t.cat === 'transfer' && !looksTr(t.desc)) { t.cat = categorize(t.desc, t.amount); continue; }   // par casado por engano (mesmo valor): volta a ser gasto/receita
+          if (t.amount > 0 && t.cat !== 'transfer' && t.cat !== 'receita' && INCOME_RE.test(ruleDesc(t.desc))) t.cat = 'receita';
+        }
+      }
       state.catv = CATV; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
     state.sav = { base: +(state.sav && state.sav.base) || 0, hasBalance: !!(state.sav && state.sav.hasBalance), balDate: (state.sav && state.sav.balDate) || '', stmtEnd: state.sav && state.sav.stmtEnd, stmtDate: (state.sav && state.sav.stmtDate) || '', fixed: !!(state.sav && state.sav.fixed) };
@@ -626,7 +661,7 @@
       const day = t => Date.parse(t.date + 'T00:00:00Z'), used = new Set();
       for (const t of cand) {
         if (used.has(t) || t.amount === 0) continue;
-        const u = cand.find(x => x !== t && !used.has(x) && ac(x) !== ac(t) && Math.abs(x.amount + t.amount) < .005 && Math.abs(day(x) - day(t)) <= 3 * 864e5 && (LOOSE_TR.test(t.desc) || LOOSE_TR.test(x.desc)));
+        const u = cand.find(x => x !== t && !used.has(x) && ac(x) !== ac(t) && Math.abs(x.amount + t.amount) < .005 && Math.abs(day(x) - day(t)) <= 3 * 864e5 && (LOOSE_TR.test(t.desc) && LOOSE_TR.test(x.desc)));
         if (u) { used.add(t); used.add(u); t.cat = 'transfer'; u.cat = 'transfer'; }
       }
     }
@@ -869,6 +904,8 @@
         </div>`;
     }
 
+    const openEnv = new Set(), openGrp = new Set(), allEnv = new Set();   // estado dos envelopes abertos (só em memória; sobrevive ao render())
+    const ENV_LIMIT = 8;
     let viewMonth = null;   // mês escolhido pelo usuário (null = o mais recente)
 
     function derive() {
@@ -915,12 +952,6 @@
 
     // ---------- RENDER ----------
     let chart = null, lastChartMonths = [];
-    const QUICK = [
-      { icon: '☕', name: 'Café/Lanche', amount: 15, cat: 'alimentacao', tone: 'amber' },
-      { icon: '🛒', name: 'Mercado', amount: 0, cat: 'alimentacao', tone: 'cyan' },
-      { icon: '⛽', name: 'Gasolina', amount: 100, cat: 'gasolina', tone: 'blue' },
-      { icon: '🎬', name: 'Cinema', amount: 90, cat: 'lazer', tone: 'purple' }
-    ];
 
     function monthDate(m) {
       const [y, mo] = m.split('-').map(Number);
@@ -935,6 +966,30 @@
       return 'text-rose-400';
     }
 
+    const OUTROS_NOTE = 'Outros = compras que o app não soube encaixar em nenhuma categoria. Abra para ver quais são e mude a categoria: o app aprende o nome e não pergunta de novo.';
+    const catSelect = t => `<select data-cat="${t.id}" class="field" aria-label="Categoria de ${esc(cleanDesc(t.desc) || t.desc)}">${Object.entries(ALL_CATS).map(([c, l]) => `<option value="${c}" ${c === t.cat ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    function envLine(t) {   // uma transação do envelope (mesmos dados de 'Últimas operações')
+      const name = cleanDesc(t.desc) || t.desc, ref = t.amount > 0;
+      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref ? ' (estorno)' : ''}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
+        <div class="env-sub"><span>${acctOf(t) === 'savings' ? 'Poupança' : acctOf(t) === 'card' ? 'Cartão' : 'Corrente'}</span>${catSelect(t)}</div></li>`;
+    }
+    function envDetail(k, d) {   // mesmas regras do envelope (totals): transações reais do mês em análise, as duas contas
+      const ts = realTxsIn(d.cur).filter(t => t.cat === k);
+      if (!ts.length) return '<p class="env-note">Nenhuma transação neste mês.</p>';
+      const g = new Map();
+      for (const t of ts) { const n = cleanDesc(t.desc) || t.desc, key = n.toLowerCase(); const e = g.get(key) || { name: n, items: [], net: 0 }; e.items.push(t); e.net = r2(e.net - t.amount); g.set(key, e); }
+      const units = [...g.values()].map(e => (e.items.sort((a, b) => a.amount - b.amount), e)).sort((a, b) => b.net - a.net);
+      const all = allEnv.has(k), shown = all ? units : units.slice(0, ENV_LIMIT);
+      const html = shown.map(e => {
+        if (e.items.length === 1) return envLine(e.items[0]);
+        const gk = k + '|' + e.name.toLowerCase(), o = openGrp.has(gk), gid = 'env-grp-' + k + '-' + units.indexOf(e);
+        return `<li><button type="button" class="env-grp" data-grp="${esc(gk)}" aria-expanded="${o}" aria-controls="${gid}"><i class="fa-solid fa-chevron-right env-chev" aria-hidden="true" style="${o ? 'transform:rotate(90deg)' : ''}"></i><span class="env-n" title="${esc(e.name)}">${esc(e.name)} · ${e.items.length} compras</span><span class="env-v font-num text-rose-400">${esc(fmt(e.net))}</span></button>
+          <ul id="${gid}" class="env-list env-inner" ${o ? '' : 'hidden'}>${o ? e.items.map(envLine).join('') : ''}</ul></li>`;
+      }).join('');
+      const more = units.length > ENV_LIMIT ? `<button type="button" class="env-more" data-more="${k}" aria-expanded="${all}">${all ? 'Ver menos' : `Ver todas (${units.length})`}</button>` : '';
+      return `<ul class="env-list">${html}</ul>${more}<div class="env-total"><span>Total do envelope</span><span class="font-num">${esc(fmt(d.byCat[k]))}</span></div>`;
+    }
+
     function render() {
       const d = derive();
       $('demo-banner').classList.toggle('hidden', !state.demo);
@@ -943,12 +998,7 @@
 
       const empty = !state.demo && state.txs.length === 0;
       $('welcome').classList.toggle('hidden', !empty);
-      ['quick', 'chart-sec', 'env-sec'].forEach(id => $(id).classList.toggle('hidden', empty));
-      $('quick').innerHTML = QUICK.map((q, i) => `
-        <button data-i="${i}" class="monefy-btn p-3 rounded-xl flex items-center gap-3 w-48 shrink-0" aria-label="${esc(q.name)}${q.amount ? ', ' + esc(fmt(q.amount)) : ', informar valor'}">
-          <span class="w-9 h-9 rounded-xl bg-${q.tone}-500/20 text-${q.tone}-400 flex items-center justify-center text-base border border-${q.tone}-500/30" aria-hidden="true">${q.icon}</span>
-          <span class="text-left"><span class="block text-sm font-bold text-white">${q.name}</span><span class="block text-xs text-slate-400">${q.amount ? '- ' + esc(fmt(q.amount)) : 'Informar valor'}</span></span>
-        </button>`).join('');
+      ['chart-sec', 'env-sec'].forEach(id => $(id).classList.toggle('hidden', empty));
 
       if (state.hasBalance) {
         $('safe').textContent = fmt(r2(d.balance - d.subsDue));
@@ -994,12 +1044,18 @@
         let flag = '';
         if (over) flag = ' · estourou';
         else if (warn) flag = ' · quase no teto';
-        return `<div class="space-y-2">
-          <div class="flex justify-between text-sm font-bold gap-2">
-            <span class="text-slate-100 leading-tight">${CATS[k]}${flag}</span>
-            <span class="${warn ? 'text-rose-400' : 'text-teal-300'} font-num text-xs self-center whitespace-nowrap shrink-0">${fmtShort(spent)} / ${cap ? fmtShort(cap) : 'sem teto'}</span>
-          </div>
+        const open = openEnv.has(k), pid = 'env-panel-' + k;
+        const share = d.spent > 0 ? Math.round(spent / d.spent * 100) : 0;
+        const rev = k === 'outros' && spent > 0 ? ` <span class="env-rev">Revisar · ${share}% dos gastos do mês</span>` : '';
+        return `<div class="space-y-2" data-envcard="${k}" style="min-width:0">
+          <button type="button" class="env-btn" data-env="${k}" aria-expanded="${open}" aria-controls="${pid}">
+            <span class="env-name text-sm text-slate-100">${CATS[k]}${flag}${rev}</span>
+            <span class="${warn ? 'text-rose-400' : 'text-teal-300'} font-num text-xs whitespace-nowrap env-val">${fmtShort(spent)} / ${cap ? fmtShort(cap) : 'sem teto'}</span>
+            <i class="fa-solid fa-chevron-right env-chev" aria-hidden="true"></i>
+          </button>
           <div class="led-bar-track" role="progressbar" aria-label="${esc(CATS[k])}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-valuetext="${esc(fmtShort(spent))} de ${cap ? esc(fmtShort(cap)) : 'sem teto'}"><div class="led-bar-fill ${warn ? 'warning' : ''}" style="width:${pct}%"></div></div>
+          ${k === 'outros' ? `<p class="env-note" data-env-note>${OUTROS_NOTE}</p>` : ''}
+          <div id="${pid}" class="env-panel" role="region" aria-label="Transações de ${esc(catName(k))}" ${open ? '' : 'hidden'}>${open ? envDetail(k, d) : ''}</div>
         </div>`;
       }).join('');
       const st = $('env-status');
@@ -1321,11 +1377,6 @@
       } else toast(`+ ${fmt(r2(amount))} lançado`);
     }
 
-    $('quick').addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      const q = QUICK[+b.dataset.i];
-      if (q.amount) { addTx('out', q.amount, q.cat, q.name, true); const nb = $('quick').querySelector('[data-i="' + b.dataset.i + '"]'); if (nb) nb.focus(); } else openModal(q.cat);
-    });
 
     $('history').addEventListener('click', e => {
       const b = e.target.closest('[data-del]'); if (!b) return;
@@ -1337,10 +1388,27 @@
     $('history').addEventListener('change', e => {
       const s = e.target.closest('[data-cat]'); if (!s) return;
       const t = state.txs.find(x => x.id === +s.dataset.cat); if (!t) return;
-      t.cat = s.value; t.catMan = true;
-      const k = t.src !== 'manual' && norm(t.desc);   // aprende e aplica aos iguais não manuais
-      if (k) { state.learned[k] = s.value; state.txs.forEach(x => { if (x.src !== 'manual' && norm(x.desc) === k) x.cat = s.value; }); }
+      setTxCat(t, s.value);
       save(); render(); const ns = $('history').querySelector('[data-cat="' + t.id + '"]'); if (ns) ns.focus();
+    });
+    function setTxCat(t, v) {
+      t.cat = v; t.catMan = true;
+      const k = t.src !== 'manual' && norm(t.desc);   // aprende e aplica aos iguais não manuais
+      if (k) { state.learned[k] = v; state.txs.forEach(x => { if (x.src !== 'manual' && norm(x.desc) === k) x.cat = v; }); }
+    }
+    $('envelopes').addEventListener('change', e => {
+      const s = e.target.closest('[data-cat]'); if (!s) return;
+      const t = state.txs.find(x => x.id === +s.dataset.cat); if (!t) return;
+      const card = s.closest('[data-envcard]'), key = card && card.dataset.envcard;
+      setTxCat(t, s.value); save(); render();
+      const b = key && $('envelopes').querySelector('[data-env="' + key + '"]'); if (b) b.focus();
+    });
+    $('envelopes').addEventListener('click', e => {
+      const b = e.target.closest('[data-env],[data-grp],[data-more]'); if (!b) return;
+      const flip = (set, v) => set.has(v) ? set.delete(v) : set.add(v);
+      const attr = b.dataset.env ? 'env' : b.dataset.grp ? 'grp' : 'more', val = b.dataset[attr];
+      if (b.dataset.env) flip(openEnv, b.dataset.env); else if (b.dataset.grp) flip(openGrp, b.dataset.grp); else flip(allEnv, b.dataset.more);
+      render(); const nb = [...$('envelopes').querySelectorAll('[data-' + attr + ']')].find(x => x.dataset[attr] === val); if (nb) nb.focus();
     });
 
     function twoStep(btn, label, action) {
