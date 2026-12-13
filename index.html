@@ -541,14 +541,14 @@
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const CATS = { moradia: '🏠 Moradia', alimentacao: '🛒 Alimentação', lazer: '🎮 Lazer & Viagem', transporte: '🚗 Transporte', outros: '🧾 Outros',
-                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', ia: '🤖 IA (Anthropic, OpenAI...)', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
+                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', ia: '🤖 IA (Anthropic, OpenAI...)', compras: '🛍️ Compras', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
                    saques: '🏧 Saques em dinheiro', pessoas: '💸 Pagamentos a pessoas (Zelle)' };   // as 5 antigas primeiro (ordem posicional preservada)
     const CORE = ['moradia', 'alimentacao', 'lazer', 'transporte', 'outros'];   // categorias antigas: sempre têm teto/envelope; as novas só aparecem quando usadas
     const EXP = Object.keys(CATS);
     const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
     const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
     const catName = k => plain(CATS[k]);
-    const CATV = 11;   // versão das regras (7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const CATV = 12;   // versão das regras (12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
     const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte', 'gasolina', 'carros', 'roupas'].includes(k));   // onde recorrências (assinaturas) são procuradas
     // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
     const TRANSFER_RE = new RegExp([
@@ -556,7 +556,7 @@
       '\\b(transfer|xfer)s?\\b.*\\b(overdrawn|related account|chk|sav|checking|savings)\\b', '\\b(transfer|xfer)s?\\s*(to|from|fr)\\b(?!.*(paypal|venmo|cash ?app|zelle|western union|moneygram|wise\\b|remitly|coinbase|robinhood|wire))',
       '\\b(to|from)\\s+(chk|sav)\\b', 'keep the change',
       'payment\\W+thank you|ba electronic payment|autopay|crd epay|credit card (bill )?payment|payment to crd|bank of america credit card.*(payment|pmt)|bkofamerica.*(pmt|payment)'].join('|'), 'i');
-    const BNPL_RE = /afterpay|affirm\b|klarna|sezzle|quadpay|\bzip(?:\.co\b|\s?co\b|\s?pay\b|\s?money\b)|paypal.{0,30}pay in 4|\bpay in 4\b|\buplift\b|splitit|katapult|progressive leas|\bacima\b|snap finance|bread ?pay|sunbit/i;   // parcelamento de compras (BNPL); 'zip' sozinho não casa (zip code)
+    const BNPL_RE = /afterpay|affirm\b|klarna|sezzle|quadpay|\bzip\s?\*|\bzip(?:\.co\b|\s?co\b|\s?pay\b|\s?money\b)|paypal.{0,30}pay in 4|\bpay in 4\b|\buplift\b|splitit|katapult|progressive leas|\bacima\b|snap finance|bread ?pay|sunbit/i;   // parcelamento de compras (BNPL); 'zip' sozinho não casa (zip code)
     const DEBT_RE = /midland credit|midland funding|paymore|portfolio recovery|\blvnv\b|cavalry (portfolio|spv)|encore capital/i;   // cobrança de dívida: continua em 'dividas', mas não é parcelamento de compra
     const RULES = [
       ['transfer',    TRANSFER_RE],
@@ -571,6 +571,7 @@
       ['gasolina',    /\bshell\b|exxon|\bmobil\b|chevron|\bbp\b|\bbp#|sunoco|wawa|racetrac|race trac|7-?\s?eleven|circle k|speedway (#|\d|llc|gas)|valero|texaco|marathon (petroleum|gas|oil|#|\d)|citgo|murphy (usa|express)|quik ?trip|\bqt\b ?\d|sheetz|buc-?ee|\bpilot (travel|flying|#|\d)|flying j|love'?s travel|casey'?s|kwik (trip|star)|thorntons|cumberland farms|gulf oil|phillips 66|conoco|\barco\b|\bampm\b|costco (gas|fuel)|sam'?s (club )?fuel|(wm|wal-?mart) fuel|\bgas station\b|(?<!natural )(?<!nat )\bgas\b(?! (bill|co\b|company|service))|\bfuel\b|fastrac|circle ?k(ey)?|murphy ?(atwal|usa|express)|\brebel\b|rotten robbie|royal farms|maverik|holiday station|getgo|go-?mart/i],
       ['ia',          /anthropic|claude\.ai|openai|chatgpt|midjourney|perplexity|\bcursor\b|github copilot|elevenlabs|replit|lovable|runway ?ml|\bx\.ai\b|google gemini|suno\.|hugging ?face|abacus\.ai|oreate/i],
       ['amazon',      /amazon|amzn/i],
+      ['compras',     /cash ?app|square cash|venmo/i],   // Cash App/Venmo (saída ou entrada): não são transferência própria (TRANSFER_RE os exclui); entrada só vira 'receita' se INCOME_RE casar, senão 'compras' (abate)
       ['roupas',      /carter'?s|old navy|\bgap (outlet|kids|factory|inc|stores?)\b|\bthe gap\b|h&m|\bzara\b|\bnike\b|adidas|ross dress|tj ?maxx|marshalls|burlington|kohl'?s|macy'?s|children'?s place|gymboree|shein|forever 21|american eagle|hollister|aeropostale|nordstrom|skechers|foot ?locker|shoe carnival|fashion nova|hanes|under armour|lululemon|uniqlo|primark|\btemu\b|\bdsw\b|payless shoe|\bjustice (stores?|clothing|#)|once upon a child|ross stores|oshkosh/i],
       ['carros',      /car ?wash|mister car|autozone|o'?reilly auto|advance auto|pep boys|napa auto|firestone|discount tire|\bmidas\b|\bmonro\b|valvoline|meineke|jiffy|oil change|auto ?repair|tire (shop|kingdom)|mavis|safelite|auto ?parts|auto detail|car detail|towing|collision|\bmaaco\b|carvana|copart|jiffy lube/i],
       ['alimentacao', /miller'?s( ale house)?|\bmillers\b|\bbj'?s\b|publix|wal-?mart|wm supercenter|target|costco|kroger|aldi|whole foods|trader joe|restaurant|olive garden|applebee|outback|ihop|denny|cracker barrel|texas roadhouse|chili'?s|mcdonald|starbucks|chipotle|doordash|uber eats|grubhub|pizza|cafe|coffee|bakery|grocery|chick-fil|chick ?-?fil ?-?a|wendy|burger|hoagie|\bdeli\b|sandwich|bagel|taco|sprouts|\blidl\b|food lion|panera|dunkin|domino|popeyes|\bkfc\b|dollar tree|longhorn|logan'?s (roadhouse)?|ruth'?s chris|red lobster|cheesecake factory|bonefish|carrabba|maggiano|red robin|buffalo wild|\bbww\b|bj'?s (restaurant|brewhouse)|hooters|twin peaks|golden corral|bob evans|waffle house|first watch|\bsonic drive|burger king|\bwendy'?s|\bwendys\b|taco bell|popeye|jersey mike|jimmy john|firehouse sub|publix sub|arby'?s|five guys|whataburger|in-?n-?out|shake shack|zaxby|wingstop|raising cane|culver'?s|dairy queen|\bdq\b ?(grill|\d)|krispy kreme|tim hortons|panda express|qdoba|moe'?s (southwest|\d)|papa john|little caesars|pizza hut|marco'?s pizza|tgi ?fridays?|ruby tuesday|\bsubway\b(?! ?(mta|transit|fare|metro))|\bsq ?\*.*\b(grill|kitchen|bbq|sushi|diner|eatery|bistro|tavern|pub|bar)\b|\btst ?\*|diner|\bgrill\b|kitchen|\bbbq\b|barbecue|sushi|taqueria|pizzeria|steakhouse|steak ?house|eatery|bistro|brewery|taproom|ice cream|donut|doughnut|instacart|uber ?\*? ?eats|postmates|seamless|dd ?\*? ?doordash|\bwings?\b|noodle|ramen|pho\b|\bpub\b/i],
@@ -630,8 +631,9 @@
     { const L = {}; if (state.learned && typeof state.learned === 'object' && !Array.isArray(state.learned)) for (const [k, v] of Object.entries(state.learned)) if (k && ALL_CATS[v]) L[k] = v; state.learned = L; }   // campo extra tolerado pelo valid; aqui só higienizado
     if ((state.catv || 0) < CATV) {   // migração: recategoriza 'outros' antigos com as regras novas, sem tocar no que o usuário escolheu à mão
       if (!state.demo) for (const t of state.txs) {
-        if (!['outros', 'transporte', 'alimentacao', 'moradia', 'lazer'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
-        const c = categorize(t.desc, t.amount); if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'ia'].includes(c))) t.cat = c;
+        if (!['outros', 'transporte', 'alimentacao', 'moradia', 'lazer', 'roupas'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
+        const c = categorize(t.desc, t.amount); if (t.cat === 'roupas') { if (c === 'dividas') t.cat = c; continue; }   // v12: 'roupas' só migra para Zip (ZIP* loja) → dívidas
+        if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'ia', 'compras'].includes(c))) t.cat = c;
       }
       if (!state.demo) for (const t of state.txs) if (t.cat !== 'transfer' && t.src !== 'manual' && !t.catMan && TRANSFER_RE.test(ruleDesc(t.desc))) t.cat = 'transfer';   // v6: transferências próprias salvas como renda/gasto
       if (!state.demo) pairTransfers(state.txs);
@@ -782,6 +784,7 @@
       [/moradia/, 'Aluguel, contas da casa (luz, água, internet) e itens para a casa.'],
       [/alimenta/, 'Mercado, restaurantes e delivery.'],
       [/amazon/, 'Compras na Amazon (inclui Prime).'],
+      [/compra/, 'Pagamentos por Cash App e Venmo e outras compras avulsas.'],
       [/roupa/, 'Roupas e calçados.'],
       [/carros/, 'Lavagem, peças, óleo, pneus e oficina.'],
       [/\bia\b|anthropic/, 'Ferramentas de inteligência artificial (Claude, ChatGPT...).'],
