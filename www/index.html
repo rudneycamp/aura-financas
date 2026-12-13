@@ -1,1 +1,2304 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>AURA</title><body style="background:#070d1c;color:#fff;font-family:sans-serif;padding:2rem">Abrindo o AURA…</body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070d1c">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AURA">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <title>AURA TITANIUM — Painel Financeiro</title>
+  <meta name="claude:search" content="Painel financeiro pessoal em português com visual escuro em ciano e violeta. Mostra quanto ainda pode gastar, resultado do mês, gráfico de receitas e gastos, assinaturas detectadas e envelopes de orçamento. Importa o extrato CSV do Bank of America no navegador e permite lançar despesas e receitas. Parecido com YNAB, Monarch e Monefy.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    :root { --bg-space: #030718; --card-glass: rgba(11,22,44,.65); --neon-cyan: #00f2fe; }
+    body {
+      background-color: #070d1c;
+      background-image: radial-gradient(circle at 50% -20%, rgba(0,242,254,.10) 0%, transparent 60%);
+      color: #f8fafc; font-family: 'Plus Jakarta Sans', sans-serif; min-height: 100vh; overflow-x: hidden;
+    }
+    .font-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; letter-spacing: -.02em; }
+    .glass-sexy { background: #0d1a33; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; }
+    .surface-quiet { background: transparent; border: 0; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0; padding: 1.25rem 0; }
+    .led-bar-track { background: rgba(255,255,255,.08); border-radius: 6px; height: 8px; }
+    .led-bar-fill { height: 8px; border-radius: 6px; background: #1fb09f; transition: width 1s cubic-bezier(.16,1,.3,1); }
+    .led-bar-fill.warning { background: #f59e0b; }
+    .env-btn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: .25rem .5rem; border-radius: 12px; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; box-sizing: border-box; max-width: 100%; }
+    .env-btn:hover { background: rgba(255,255,255,.05); }
+    .env-btn:focus-visible, .env-grp:focus-visible, .env-more:focus-visible, .env-line select:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+    .env-btn .env-name { flex: 1 1 auto; min-width: 0; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .env-btn .env-val { flex: 0 0 auto; white-space: nowrap; }
+    .env-chev { flex: 0 0 auto; transition: transform .2s; color: #94a3b8; }
+    .env-btn[aria-expanded="true"] .env-chev { transform: rotate(90deg); }
+    .env-panel { margin-top: .5rem; padding: .5rem; border-radius: 12px; background: rgba(2,6,23,.55); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+    .env-panel[hidden] { display: none; }
+    .env-list { list-style: none; margin: 0; padding: 0; min-width: 0; }
+    .env-line { padding: .35rem 0; border-top: 1px solid rgba(255,255,255,.06); min-width: 0; }
+    .env-list > .env-line:first-child { border-top: 0; }
+    .env-top { display: flex; align-items: baseline; gap: .5rem; min-width: 0; }
+    .env-d { flex: 0 0 auto; font-size: .75rem; color: #94a3b8; }
+    .env-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: #f1f5f9; }
+    .env-v { flex: 0 0 auto; white-space: nowrap; font-weight: 700; font-size: .875rem; }
+    .env-sub { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; font-size: .75rem; color: #94a3b8; }
+    .env-line select { min-height: 44px; max-width: 9rem; font-size: .75rem; padding: .25rem .5rem; width: auto; }
+    .env-grp, .env-more { display: flex; width: 100%; align-items: center; gap: .5rem; min-height: 44px; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; min-width: 0; }
+    .env-more { justify-content: center; color: #67e8f9; font-size: .875rem; font-weight: 700; }
+    .env-grp .env-n { font-weight: 600; }
+    .env-inner { margin: 0 0 .25rem .75rem; padding-left: .5rem; border-left: 2px solid rgba(255,255,255,.1); }
+    .env-total { display: flex; justify-content: space-between; gap: .5rem; padding-top: .5rem; margin-top: .25rem; border-top: 1px solid rgba(255,255,255,.15); font-size: .875rem; font-weight: 800; }
+    .env-note { font-size: .75rem; line-height: 1.35; color: #cbd5e1; margin: 0; overflow-wrap: anywhere; }
+    .env-rev { display: inline-block; padding: 0 .4rem; border-radius: 6px; background: #f59e0b; color: #1c1100; font-size: .7rem; font-weight: 800; }
+    .btn-aura { background: #2dd4bf; color: #04121f; border: 0; transition: background .2s; }
+    .btn-aura:hover { background: #5eead4; }
+    .btn-ghost { border: 1px solid rgba(255,255,255,.18); background: rgba(15,23,42,.7); transition: border-color .2s, color .2s; }
+    .btn-ghost:hover { border-color: var(--neon-cyan); color: #67e8f9; }
+    .monefy-btn { background: rgba(15,23,42,.8); border: 1px solid rgba(255,255,255,.12); transition: transform .2s, border-color .2s; cursor: pointer; }
+    .monefy-btn:hover { transform: translateY(-3px); border-color: var(--neon-cyan); }
+    .monefy-btn:active { transform: scale(.97); }
+    .tag-holo { background: rgba(0,242,254,.1); border: 1px solid rgba(0,242,254,.35); }
+    .field { width: 100%; background: rgba(2,6,23,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: .7rem 1rem; color: #fff; }
+    select.field option { background: #0b162c; }
+    #month-table thead th:not(:first-child), #month-table td { text-align: right; }
+    #month-table th, #month-table td { padding-left: .75rem; }
+    #month-table thead th:first-child, #month-table tbody th { position: sticky; left: 0; z-index: 1; background: #0d1a33; box-shadow: 1px 0 0 rgba(255,255,255,.08); }
+    #month-table tr.is-sel > * { background: rgba(45,212,191,.14) !important; }
+    #month-table tr.is-sel > th { box-shadow: inset 3px 0 0 #2dd4bf, 1px 0 0 rgba(255,255,255,.08); }
+    #month-table tr.is-sel [aria-current]::before { content: "● "; color: #5eead4; }
+    #month-table tr.is-sel [aria-current] { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+    .tab-btn { padding: .55rem 1rem; border-radius: .75rem; font-size: .875rem; font-weight: 700; color: #cbd5e1; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); min-height: 44px; }
+    .tab-btn[aria-selected="true"] { background: #2dd4bf; color: #04121f; border-color: #2dd4bf; }
+    #month-select, .fix-input, .fix-btn { min-height: 44px; }
+    .fix-btn { min-width: 44px; }
+    #btn-close { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    :focus-visible { outline: 2px solid #00f2fe; outline-offset: 2px; }
+    .xp { display: grid; gap: 1.25rem; }
+    .xp, .xp * { min-width: 0; overflow-wrap: anywhere; }
+    .xp h2 { font-size: 1.125rem; font-weight: 800; color: #fff; }
+    .xp h3 { font-size: .875rem; font-weight: 700; color: #e2e8f0; margin-bottom: .25rem; }
+    .xp p, .xp li { color: #e2e8f0; font-size: .9375rem; line-height: 1.5; }
+    .xp .xp-muted { color: #cbd5e1; font-size: .8125rem; }
+    .xp .xp-sentences p { font-size: 1rem; }
+    .xp .xp-cols { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+    @media (min-width: 900px) { .xp .xp-cols { grid-template-columns: 1fr 1fr; } }
+    .xp .xp-row { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-top: 1px solid rgba(255,255,255,.08); }
+    .xp .xp-row .amt { flex-shrink: 0; white-space: nowrap; font-weight: 700; text-align: right; }
+    .xp .xp-bar { background: rgba(255,255,255,.08); border-radius: 6px; height: 6px; margin-top: .35rem; }
+    .xp .xp-bar > span { display: block; height: 6px; border-radius: 6px; background: #2dd4bf; }
+    .xp .xp-alert { border: 1px solid #f59e0b; background: rgba(245,158,11,.12); border-radius: 12px; padding: .75rem 1rem; color: #fde68a; }
+    .xp .xp-alert p { color: #fde68a; }
+    .pc-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; padding: .6rem 0; border-top: 1px solid rgba(255,255,255,.08); min-width: 0; }
+    .pc-row > .pc-l { flex: 1 1 0; min-width: 0; }
+    .pc-row .pc-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .pc-row .pc-amt { flex-shrink: 0; white-space: nowrap; font-weight: 700; text-align: right; }
+    .pc-row .xp-muted { display: block; overflow-wrap: anywhere; }
+    .pc-sum { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+    .xp .xp-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .xp .xp-tabs button[aria-pressed="true"] { background: #2dd4bf; color: #04121f; border-color: #2dd4bf; }
+    .xp ul { list-style: none; padding: 0; margin: 0; }
+    .menu-wrap { position: relative; z-index: 40; }
+    .menu-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(15,23,42,.9); color: #fff; cursor: pointer; }
+    .menu-toggle:hover, .menu-toggle[aria-expanded="true"] { border-color: #67e8f9; color: #67e8f9; }
+    .menu-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 18rem; max-width: calc(100vw - 2rem); padding: 6px; border-radius: 14px; background: #0b1426; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 12px 32px rgba(0,0,0,.6); z-index: 40; animation: menuIn .15s ease-out; }
+    .menu-panel[hidden] { display: none; }
+    @keyframes menuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    .menu-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 0; background: transparent; color: #f1f5f9; font-size: .95rem; font-weight: 700; text-align: left; cursor: pointer; }
+    .menu-item:hover { background: rgba(103,232,249,.14); }
+    .menu-danger { color: #fda4af; }
+    .menu-danger:hover { background: rgba(244,63,94,.18); }
+    .menu-toggle:focus-visible, .menu-item:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+    .menu-sep { border: 0; border-top: 1px solid rgba(255,255,255,.2); margin: 6px 4px; }
+    #toast { transition: transform .35s, opacity .35s; }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+    /* ===== Celular / PWA ===== */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #070d1c; }
+    body { min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
+      padding-top: max(1rem, env(safe-area-inset-top)) !important; padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+      padding-left: max(1rem, env(safe-area-inset-left)) !important; padding-right: max(1rem, env(safe-area-inset-right)) !important; }
+    @media (min-width: 640px) { body { padding-left: max(1.5rem, env(safe-area-inset-left)) !important; padding-right: max(1.5rem, env(safe-area-inset-right)) !important; } }
+    /* se o Tailwind (CDN) não carregar, o essencial continua funcionando */
+    :where(.hidden) { display: none; }
+    :where(.sr-only) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+    :where(main) { max-width: 1400px; margin: 0 auto; }
+    img, svg, canvas, video { max-width: 100%; }
+    main, main > *, .glass-sexy { min-width: 0; }
+    main { overflow-wrap: anywhere; }
+    .table-scroll, main div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+    #modal, #pick-modal { height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+      padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    #modal:not(.hidden), #pick-modal:not(.hidden) { display: flex; }
+    #modal > *, #pick-modal > * { margin: auto; max-height: none; }
+    #toast { bottom: max(1.5rem, calc(env(safe-area-inset-bottom) + .75rem)) !important; max-width: calc(100vw - 2rem); text-align: center; }
+    input[type="date"], input[type="month"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+    @media (max-width: 820px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+    }
+    @media (pointer: coarse) {
+      button, select, summary, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px; }
+      input[type="checkbox"], input[type="radio"] { min-width: 20px; min-height: 20px; }
+      button { min-width: 44px; }
+    }
+    @media (display-mode: standalone) { body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; } }
+    button, a, summary, [role="tab"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #instalar summary { cursor: pointer; list-style: none; }
+    #instalar summary::-webkit-details-marker { display: none; }
+
+    /* ===== Abas no celular (≤767px). >=768px: nada abaixo se aplica (layout idêntico ao anterior). =====
+       Atributo data-aba (não data-tab: #acct-tabs já usa data-tab). Sem duplicar DOM nem mudar IDs. */
+    .abas { display: none; }
+    @media (max-width: 767px) {
+      main#main { display: flex; flex-direction: column; gap: 0; }
+      main#main > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+      main#main > * + * { margin-top: 1rem !important; }
+      #topo { display: contents; }               /* o bloco do saldo e o Zelle viram filhos diretos do <main>: a barra fica sticky em todo o <main> */
+      #topo > * + * { margin-top: 1rem; }
+      main[data-aba-ativa] .abas { display: block; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; margin-top: .5rem !important;
+        background: rgba(7,13,28,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(255,255,255,.1);
+        padding: .5rem 0; min-width: 0; }
+      .abas-lista { display: flex; gap: .5rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; padding: .125rem .125rem; }
+      .abas-lista::-webkit-scrollbar { display: none; }
+      .aba-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem 1rem; border-radius: 999px; scroll-snap-align: center;
+        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #e2e8f0; font-size: .875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+        transition: background .15s, color .15s, border-color .15s; }
+      .aba-chip[hidden] { display: none; }
+      .aba-chip[aria-selected="true"] { background: #2dd4bf; border-color: #2dd4bf; color: #04121f; }
+      .aba-chip:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+      /* só a aba escolhida aparece; !important vence classes utilitárias (grid/flex) do Tailwind */
+      main[data-aba-ativa="zelle"] [data-aba]:not([data-aba~="zelle"]),
+      main[data-aba-ativa="palavras"] [data-aba]:not([data-aba~="palavras"]),
+      main[data-aba-ativa="parc"] [data-aba]:not([data-aba~="parc"]),
+      main[data-aba-ativa="contas"] [data-aba]:not([data-aba~="contas"]),
+      main[data-aba-ativa="mm"] [data-aba]:not([data-aba~="mm"]),
+      main[data-aba-ativa="graficos"] [data-aba]:not([data-aba~="graficos"]),
+      main[data-aba-ativa="resumo"] [data-aba]:not([data-aba~="resumo"]),
+      main[data-aba-ativa="env"] [data-aba]:not([data-aba~="env"]),
+      main[data-aba-ativa="saude"] [data-aba]:not([data-aba~="saude"]),
+      main[data-aba-ativa="ops"] [data-aba]:not([data-aba~="ops"]),
+      main[data-aba-ativa="banco"] [data-aba]:not([data-aba~="banco"]) { display: none !important; }
+      main [data-aba] { scroll-margin-top: calc(var(--abas-h, 64px) + env(safe-area-inset-top, 0px) + 8px); animation: abaIn .18s ease-out; }
+      main [data-aba].glass-sexy, main [data-aba] .glass-sexy { padding: 1rem !important; }
+      main [data-aba].grid { gap: 1rem !important; }
+      #chart-sec .h-72 { height: 16rem; }
+      #instalar { margin-top: 1rem !important; }
+      /* ---- unslop (polish, só celular) ---- */
+      body { background-image: none; }                                         /* sem lavagem radial ciano */
+      .aba-chip > span[aria-hidden] { display: none; }                         /* emoji das abas: só o rótulo */
+      .cat-emoji { display: none; }                                            /* emoji das categorias nos envelopes */
+      #demo-banner { padding: .75rem 1rem !important; gap: .5rem .75rem; }
+      #sync-line { margin-top: 0; }
+      .surface-quiet { padding: 1rem 0; }
+      .surface-quiet > p { margin-top: .25rem !important; }
+      .surface-quiet > p.font-num { margin-top: .5rem !important; }
+      main [data-aba] h2 > i, main [data-aba] h3 > i { color: #94a3b8 !important; width: 1.25rem; text-align: center; }
+      #subs-total { color: #cbd5e1 !important; }
+      .env-rev { background: rgba(245,158,11,.14); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); padding: 0 .5rem; font-weight: 600; }
+      main .font-extrabold, main .font-black, main .xp h2, main [data-aba] h3, .env-v { font-weight: 600; }
+      .env-val, .env-v, main table .font-num { letter-spacing: 0; }
+      main [data-aba] .rounded-2xl { border-radius: 12px; }
+    }
+    @keyframes abaIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-10">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-white focus:text-black">Ir para o conteúdo</a>
+
+  <main id="main" class="max-w-[1400px] mx-auto space-y-8">
+
+    <header class="flex flex-row flex-wrap justify-between items-center gap-3 pb-5 border-b border-slate-800/80">
+      <div>
+        <h1 class="text-3xl font-extrabold tracking-tight text-white">AURA <span class="text-slate-300 font-semibold">Titanium</span></h1>
+        <p class="text-slate-400 text-sm mt-1 hidden sm:block">Seu dinheiro do mês numa tela só. Os dados ficam no seu navegador.</p>
+      </div>
+      <div class="menu-wrap">
+        <input id="file" type="file" accept=".csv,.ofx,.qfx,.qbo,text/csv" class="hidden" aria-label="Importar extrato CSV, OFX, QFX ou QBO do Bank of America">
+        <button id="btn-menu" type="button" class="menu-toggle" aria-label="Abrir menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu-panel">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div id="menu-panel" class="menu-panel" role="group" aria-label="Menu" hidden>
+          <button id="btn-new" type="button" class="menu-item">Nova operação</button>
+          <button id="btn-import" type="button" class="menu-item">Importar extrato do banco</button>
+          <button id="btn-bank" type="button" class="menu-item">Banco (SimpleFIN)</button>
+          <hr class="menu-sep">
+          <button id="btn-zero" type="button" class="menu-item menu-danger">Zerar tudo</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="demo-banner" class="hidden glass-sexy px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
+      <span><i class="fa-solid fa-flask mr-2" aria-hidden="true"></i><strong>Dados de demonstração.</strong> Importe o CSV do seu banco para ver seus números reais.</span>
+      <button id="btn-import2" class="underline font-bold">Importar agora</button>
+    </div>
+
+    <section id="welcome" class="hidden glass-sexy p-6 sm:p-8" aria-labelledby="welcome-title">
+      <h2 id="welcome-title" class="text-xl font-extrabold text-white">Comece em 3 passos</h2>
+      <ol class="mt-4 space-y-3 text-sm text-slate-200 list-decimal list-inside">
+        <li>No site do Bank of America, abra a conta corrente, escolha “Baixar transações” e o formato CSV. Repita na poupança.</li>
+        <li>Toque em “Importar extrato” aqui e informe de qual conta é o CSV (corrente ou poupança).</li>
+        <li>Pronto: o saldo, o resultado do mês e os envelopes aparecem sozinhos.</li>
+      </ol>
+      <div class="mt-5 flex flex-wrap items-center gap-4">
+        <button id="btn-import3" class="btn-aura px-6 py-3 rounded-xl text-base font-extrabold flex items-center gap-2 min-h-[44px]"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Importar extrato</button>
+        <p class="text-xs text-slate-300">Seus dados ficam só neste aparelho.</p>
+      </div>
+    </section>
+
+    <section id="topo" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div class="lg:col-span-7 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-6">
+
+        <div class="sm:col-span-2 pt-2 min-w-0">
+          <h2 id="now-title" class="text-sm text-slate-300">Você tem agora</h2>
+          <p id="now-total" class="font-num font-extrabold text-white leading-none tracking-tight text-[clamp(2.5rem,9vw,5.5rem)] my-3 break-words">—</p>
+          <p id="now-sub" class="text-sm text-slate-300"></p>
+          <div id="sync-line" class="flex items-center gap-1 text-xs text-slate-400 mt-1">
+            <span id="sync-text" class="min-w-0" role="status" aria-live="polite"></span>
+            <button type="button" id="sync-btn" data-sync style="min-width:44px;min-height:44px" class="inline-flex items-center justify-center rounded-full text-lg text-slate-200 hover:bg-white/10" aria-label="Atualizar do banco agora">↻</button>
+          </div>
+          <details id="sync-how" class="text-xs text-slate-400 -mt-2">
+            <summary class="cursor-pointer min-h-[32px] inline-flex items-center">Como funciona a atualização</summary>
+            <p class="mt-1">O banco repassa os dados de tempos em tempos; não é tempo real. O app atualiza ao abrir (se já passaram 30 minutos), a cada 2 horas enquanto fica aberto e, quando você quiser, pelo botão ↻.</p>
+          </details>
+        </div>
+
+        <div class="sm:col-span-2 min-w-0 border-t border-slate-800 pt-4">
+          <h2 class="text-sm text-slate-300">Livre para gastar <span class="text-slate-400">(corrente + poupança, menos o que ainda vai ser cobrado)</span></h2>
+          <p id="safe" class="font-num font-extrabold text-white text-3xl my-1 break-words">—</p>
+          <p id="safe-note" class="text-sm text-slate-400 break-words"></p>
+          <p id="safe-warn" class="hidden text-sm font-bold text-amber-300 mt-1" role="note">Atenção: as assinaturas que faltam passam do saldo.</p>
+          <details id="safe-how" class="text-xs text-slate-400 mt-1"><summary class="cursor-pointer w-fit rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Como é calculado</summary><p class="mt-1">É o que sobra do seu dinheiro total depois de reservar o que já vai ser cobrado este mês. Não é um limite do banco.</p></details>
+        </div>
+
+        <div class="sm:col-span-2 flex flex-wrap items-center gap-3">
+          <label for="month-select" class="text-sm font-semibold text-slate-300">Mês em análise <span class="font-normal text-slate-400">(resultado, taxa, contas e envelopes)</span></label>
+          <select id="month-select" class="field !w-auto !py-2"></select>
+          <span id="month-label" class="sr-only" aria-live="polite"></span>
+        </div>
+
+        <div class="surface-quiet">
+          <span id="net-title" class="text-sm font-semibold text-slate-300">Resultado do mês</span>
+          <p id="net" class="text-2xl font-black font-num mt-3">—</p>
+          <p id="net-sub" class="text-xs text-slate-400 mt-2"></p>
+        </div>
+
+        <div class="surface-quiet">
+          <span class="text-sm font-semibold text-slate-300">Taxa de poupança</span>
+          <p id="rate" class="text-2xl font-black font-num mt-3">—</p>
+          <p id="rate-sub" class="text-xs mt-2 font-bold"></p>
+        </div>
+      </div>
+
+      <!-- Abas do celular (≤767px). No desktop/tablet fica display:none e nada muda. -->
+      <nav id="abas" class="abas" aria-label="Seções do painel">
+        <div id="abas-lista" class="abas-lista" role="tablist" aria-label="Escolha o que ver"></div>
+      </nav>
+
+      <aside id="zelle-sec" data-aba="zelle" class="lg:col-span-5 min-w-0 glass-sexy p-5" aria-labelledby="zelle-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="zelle-title" class="text-lg font-extrabold text-white">Zelle entrando</h2>
+          <span id="zelle-upd" class="text-xs text-slate-300"></span>
+        </div>
+        <p id="zelle-empty" class="hidden text-sm text-slate-300 mt-3">Nenhum Zelle recebido ainda</p>
+        <div id="zelle-body" class="mt-3 min-w-0">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <p id="zelle-mon-l" class="text-xs text-slate-300">No mês</p>
+              <p id="zelle-mon" class="font-num font-extrabold text-white text-xl break-words">—</p>
+              <p id="zelle-mon-n" class="text-xs text-slate-300"></p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs text-slate-300">Últimos 30 dias</p>
+              <p id="zelle-30" class="font-num font-extrabold text-white text-xl break-words">—</p>
+              <p id="zelle-30-n" class="text-xs text-slate-300"></p>
+            </div>
+          </div>
+          <p id="zelle-last" class="text-sm text-slate-200 mt-3 break-words"></p>
+          <div class="relative h-56 w-full mt-3"><canvas id="zelleChart" role="img" aria-label="Gráfico do Zelle recebido por dia nos últimos 30 dias"></canvas></div>
+          <h3 class="text-sm font-semibold text-slate-300 mt-4">Últimos 5 Zelle recebidos</h3>
+          <ul id="zelle-list" class="mt-1 divide-y divide-slate-800"></ul>
+        </div>
+      </aside>
+
+    </section>
+
+    <section id="explain" data-aba="palavras" class="glass-sexy p-6 xp" aria-label="Seu mês em palavras">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="xp-title">Seu mês em palavras</h2>
+        <div id="xp-tabs" class="xp-tabs" role="group" aria-label="Conta mostrada em Seu mês em palavras">
+          <button type="button" class="tab-btn" data-xtab="all" aria-pressed="false">Tudo junto</button>
+          <button type="button" class="tab-btn" data-xtab="checking" aria-pressed="false">Corrente</button>
+          <button type="button" class="tab-btn" data-xtab="savings" aria-pressed="false">Poupança</button>
+        </div>
+      </div>
+      <div id="xp-body" aria-live="polite"></div>
+    </section>
+
+    <section id="parc" data-aba="parc" class="hidden glass-sexy p-6 xp min-w-0" aria-labelledby="parc-title">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="parc-title">Parcelamentos</h2>
+        <div id="parc-tabs" class="xp-tabs" role="group" aria-label="Período mostrado em Parcelamentos">
+          <button type="button" class="tab-btn" data-pwin="1" aria-pressed="true">Este mês</button>
+          <button type="button" class="tab-btn" data-pwin="3" aria-pressed="false">Últimos 3 meses</button>
+        </div>
+      </div>
+      <div id="parc-body" aria-live="polite"></div>
+    </section>
+
+
+    <section data-aba="contas" class="glass-sexy p-6" aria-label="Ver por conta">
+      <div id="acct-tabs" role="tablist" aria-label="Ver por conta" class="flex flex-wrap gap-2">
+        <button role="tab" id="tab-all" data-tab="all" aria-controls="acct-panel" class="tab-btn">Tudo junto</button>
+        <button role="tab" id="tab-checking" data-tab="checking" aria-controls="acct-panel" class="tab-btn">Conta corrente</button>
+        <button role="tab" id="tab-savings" data-tab="savings" aria-controls="acct-panel" class="tab-btn">Poupança</button>
+      </div>
+      <div id="acct-panel" role="tabpanel" aria-labelledby="tab-all" class="hidden mt-5"></div>
+    </section>
+
+    <section data-aba="mm" class="glass-sexy p-6" aria-labelledby="mm-title">
+      <h3 id="mm-title" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-calendar-days text-teal-300" aria-hidden="true"></i> Mês a mês</h3>
+      <p class="sm:hidden text-xs text-teal-300 mb-1">Deslize a tabela para ver os saldos</p>
+      <p class="text-xs text-slate-400 mb-3">Clique num mês para ver os detalhes dele. Os saldos são do fim de cada mês.</p>
+      <div class="overflow-x-auto overscroll-x-contain">
+        <table id="month-table" aria-label="Resultado e saldos mês a mês" class="w-full text-sm text-left min-w-[760px]">
+          <thead><tr class="text-slate-300 text-xs"><th scope="col" class="pb-2 pr-3">Mês</th><th scope="col" class="pb-2 pr-3">Entrou</th><th scope="col" class="pb-2 pr-3">Saiu</th><th scope="col" class="pb-2 pr-3">Resultado</th><th scope="col" class="pb-2 pr-3">Sobrou</th><th scope="col" class="pb-2 pr-3">Corrente (fim)</th><th scope="col" class="pb-2 pr-3">Poupança (fim)</th><th scope="col" class="pb-2">Total (fim)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+<!-- ---- RESUMO ---- -->
+    <section id="resumo" data-aba="resumo" class="glass-sexy p-6" aria-labelledby="res-title">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="res-title" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-chart-pie text-teal-300" aria-hidden="true"></i> Resumo</h3>
+        <button id="btn-csv-months" type="button" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap"><i class="fa-solid fa-file-csv mr-2" aria-hidden="true"></i>Exportar CSV</button>
+      </div>
+      <h4 id="res-mom-title" class="text-sm font-semibold text-slate-300 mt-4">Mês escolhido x mês anterior</h4>
+      <div id="res-mom" class="overflow-x-auto mt-2"></div>
+      <h4 class="text-sm font-semibold text-slate-300 mt-5">Destaques</h4>
+      <ul id="res-hi" class="mt-2 text-sm text-slate-200 space-y-1"></ul>
+      <h4 id="res-year-title" class="text-sm font-semibold text-slate-300 mt-5">Resumo do ano</h4>
+      <div id="res-year" class="mt-2 text-sm text-slate-200"></div>
+    </section>
+    <!-- ---- /RESUMO ---- -->
+
+    <section data-aba="banco" class="glass-sexy p-6" aria-labelledby="sf-title" id="sf-sec">
+      <details id="sf-box">
+        <summary id="sf-title" class="cursor-pointer text-base font-bold text-white">Sincronizar com o banco (SimpleFIN)</summary>
+        <p class="text-xs text-slate-300 mt-2">Traz saldos e lançamentos da corrente e da poupança sem baixar CSV. Seu banco é conectado dentro do SimpleFIN; o app nunca vê a senha do banco.</p>
+        <form id="sf-login" class="mt-4 grid gap-2 sm:grid-cols-3" autocomplete="on">
+          <label class="sr-only" for="sf-email">E-mail do login</label>
+          <input id="sf-email" type="email" autocomplete="username" class="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+          <label class="sr-only" for="sf-pass">Senha do login</label>
+          <input id="sf-pass" type="password" autocomplete="current-password" placeholder="Senha" class="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+          <div class="flex gap-2"><button id="sf-enter" class="btn-aura px-4 py-2 rounded-xl text-sm font-extrabold min-h-[44px]">Entrar</button>
+          <button id="sf-signup" type="button" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Criar login</button></div>
+        </form>
+        <div id="sf-app" class="hidden mt-4 space-y-3">
+          <details id="sf-dev" class="rounded-xl border border-white/10 px-3 py-2">
+            <summary class="text-sm text-slate-200 cursor-pointer min-h-[44px] flex items-center">Desenvolvedor: gerar ou trocar o token do banco</summary>
+            <p class="text-xs text-slate-300 mt-1">Só precisa disto na primeira vez, ou se o SimpleFIN pedir uma conexão nova. Gere o Setup Token em bridge.simplefin.org/simplefin/create e cole abaixo.</p>
+          <form id="sf-connect" class="flex gap-2 flex-wrap mt-2">
+            <label class="sr-only" for="sf-token">Setup Token do SimpleFIN</label>
+            <input id="sf-token" type="password" autocomplete="off" placeholder="Setup Token do SimpleFIN (uso único)" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+            <button class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Conectar</button>
+          </form>
+          </details>
+          <div class="flex gap-2 items-center flex-wrap">
+            <label for="sf-since" class="text-xs text-slate-300">Buscar desde</label>
+            <input id="sf-since" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+            <button id="sf-sync" class="btn-aura px-4 py-2 rounded-xl text-sm font-extrabold min-h-[44px]">Atualizar do banco</button>
+            <button id="sf-out" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-300 min-h-[44px]">Sair</button>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 2 horas (com esta página aberta)</label>
+          <p id="sf-last" class="text-xs text-slate-300"></p>
+          <details class="rounded-xl border border-white/10 px-3 py-2">
+            <summary class="text-sm text-slate-200 cursor-pointer min-h-[44px] flex items-center">Trocar a senha do login</summary>
+            <form id="sf-newpass" class="flex gap-2 flex-wrap mt-2">
+              <label class="sr-only" for="sf-np">Nova senha</label>
+              <input id="sf-np" type="password" minlength="8" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white min-h-[44px]">
+              <button class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 min-h-[44px]">Salvar senha</button>
+            </form>
+            <p class="text-xs text-slate-300 mt-1">Esta conta também é a do Family Hub: a senha nova vale nos dois.</p>
+          </details>
+          <div id="sf-map" class="space-y-2"></div>
+        </div>
+        <p id="sf-status" class="text-xs text-slate-300 mt-3" role="status"></p>
+      </details>
+    </section>
+
+    <section data-aba="contas" aria-label="Suas contas" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass-sexy p-6">
+        <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-wallet mr-2 text-teal-300" aria-hidden="true"></i>Conta corrente</h3>
+        <p id="acct-checking-bal" class="text-3xl font-extrabold text-white font-num mt-2">—</p>
+        <p id="acct-checking-sub" class="text-xs text-slate-400 mt-1"></p>
+        <p id="acct-checking-bank" class="text-xs text-slate-200 mt-1"></p>
+        <form data-fix="checking" class="mt-3 flex gap-2 items-center">
+          <label class="sr-only" for="fix-checking">Saldo real da conta corrente no banco</label>
+          <input id="fix-checking" inputmode="decimal" autocomplete="off" placeholder="Saldo real no banco" class="fix-input min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white font-num">
+          <button class="fix-btn btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap">Corrigir saldo</button>
+        </form>
+      </div>
+      <div class="glass-sexy p-6">
+        <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-piggy-bank mr-2 text-violet-300" aria-hidden="true"></i>Poupança</h3>
+        <p id="acct-savings-bal" class="text-3xl font-extrabold text-white font-num mt-2">—</p>
+        <p id="acct-savings-sub" class="text-xs text-slate-400 mt-1"></p>
+        <p id="acct-savings-bank" class="text-xs text-slate-200 mt-1"></p>
+        <form data-fix="savings" class="mt-3 flex gap-2 items-center">
+          <label class="sr-only" for="fix-savings">Saldo real da poupança no banco</label>
+          <input id="fix-savings" inputmode="decimal" autocomplete="off" placeholder="Saldo real no banco" class="fix-input min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white font-num">
+          <button class="fix-btn btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap">Corrigir saldo</button>
+        </form>
+      </div>
+      <p id="acct-total" class="md:col-span-2 text-sm text-slate-300"></p>
+    </section>
+
+    <section data-aba="graficos" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div id="chart-sec" class="glass-sexy p-7 lg:col-span-8">
+        <div class="mb-5">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-chart-area text-teal-300" aria-hidden="true"></i> Receitas e gastos por mês</h3>
+          <p class="text-slate-400 text-xs">Até 12 meses com lançamentos. Transferências entre contas ficam de fora.</p>
+        </div>
+        <div class="relative h-72 w-full"><canvas id="sexyChart" role="img" aria-label="Gráfico de receitas e gastos por mês"></canvas></div>
+        <details class="mt-3 text-slate-300"><summary class="cursor-pointer text-sm font-bold">Ver como tabela</summary><div id="chart-table" class="mt-2"></div></details>
+        <p id="chart-fallback" class="hidden text-xs text-slate-400 mt-2">Gráfico indisponível neste navegador.</p>
+      </div>
+
+      <div class="glass-sexy p-7 lg:col-span-4 flex flex-col gap-4">
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <h3 class="text-base font-bold text-white flex items-center gap-2"><i class="fa-solid fa-repeat text-purple-400" aria-hidden="true"></i> Assinaturas</h3>
+            <span id="subs-total" class="text-xs text-purple-300 font-bold font-num"></span>
+          </div>
+          <p id="subs-note" class="text-slate-400 text-xs"></p>
+        </div>
+        <div id="subs" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <section id="env-sec" data-aba="env" class="glass-sexy p-7">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-bars-staggered text-teal-300" aria-hidden="true"></i> Envelopes do mês</h3>
+          <p class="text-slate-400 text-xs">Cada categoria tem um teto. Acima de 90% o alerta acende.</p>
+        </div>
+        <span id="env-status" class="text-sm font-bold"></span>
+      </div>
+      <div id="envelopes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-6"></div>
+    </section>
+
+    <section id="saude" data-aba="saude" class="glass-sexy p-7" aria-labelledby="saude-h">
+      <div class="mb-6">
+        <h3 id="saude-h" class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-heart-pulse text-teal-300" aria-hidden="true"></i> Saúde financeira</h3>
+        <p class="text-slate-400 text-xs">Calculada com os meses fechados (o mês mais recente fica de fora). Sem histórico suficiente, mostramos o que falta.</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+          <h4 class="text-sm font-semibold text-slate-300">Reserva de emergência</h4>
+          <p id="saude-reserve-val" class="text-2xl font-black font-num text-white mt-2">—</p>
+          <p id="saude-reserve" class="text-xs text-slate-300 mt-1"></p>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+          <h4 class="text-sm font-semibold text-slate-300">Renda x tetos dos envelopes</h4>
+          <p id="saude-zero-val" class="text-2xl font-black font-num text-white mt-2">—</p>
+          <p id="saude-zero" class="text-xs text-slate-300 mt-1"></p>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+          <h4 class="text-sm font-semibold text-slate-300">Custo de vida por envelope</h4>
+          <div id="saude-creep" class="space-y-2 mt-2 text-xs text-slate-300"></div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+          <h4 class="text-sm font-semibold text-slate-300">Assinaturas que ficaram mais caras</h4>
+          <div id="saude-hikes" class="space-y-2 mt-2 text-xs text-slate-300"></div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 lg:col-span-2">
+          <h4 class="text-sm font-semibold text-slate-300">Meta de poupança com prazo</h4>
+          <form id="goal-form" class="mt-3 flex flex-wrap gap-2 items-end">
+            <label class="text-xs text-slate-400" for="goal-target">Quanto quero juntar
+              <input id="goal-target" inputmode="decimal" autocomplete="off" placeholder="12000" class="block mt-1 w-40 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white font-num"></label>
+            <label class="text-xs text-slate-400" for="goal-date">Até quando
+              <input id="goal-date" type="month" class="block mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white"></label>
+            <button id="goal-save" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap">Salvar meta</button>
+            <button id="goal-clear" type="button" class="hidden btn-ghost px-3 py-2 rounded-xl text-sm text-rose-300 whitespace-nowrap">Remover meta</button>
+          </form>
+          <p id="goal-plan" class="text-sm text-slate-300 mt-3" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section data-aba="ops" class="glass-sexy p-7">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-blue-400" aria-hidden="true"></i> Últimas operações</h3>
+        <div class="flex gap-2 text-xs font-bold">
+          <button id="btn-undo-import" class="hidden btn-ghost px-3 py-2 rounded-xl text-amber-200">Desfazer última importação</button>
+          <button id="btn-demo" class="btn-ghost px-3 py-2 rounded-xl text-slate-300">Restaurar demonstração</button>
+          <button id="btn-wipe" class="btn-ghost px-3 py-2 rounded-xl text-rose-300">Apagar meus dados</button>
+        </div>
+      </div>
+      <ul id="history" class="space-y-2 text-sm"></ul>
+      <p id="history-empty" class="text-sm text-slate-400">Nenhuma operação ainda. Importe o extrato ou use “Nova operação”.</p>
+    </section>
+
+    <details id="instalar" class="text-sm text-slate-400 border-t border-slate-800/80 pt-4">
+      <summary class="inline-flex items-center gap-2 min-h-[44px] px-1 font-bold text-slate-300">Instalar no celular</summary>
+      <ol class="list-decimal list-inside space-y-1 mt-2 text-slate-300">
+        <li><strong>Android (Chrome):</strong> menu ⋮ &gt; Instalar app.</li>
+        <li><strong>iPhone (Safari):</strong> Compartilhar &gt; Adicionar à Tela de Início.</li>
+      </ol>
+      <p class="mt-2 text-xs text-slate-400">No iPhone, abra pelo Safari. Depois é só tocar no ícone AURA na tela inicial.</p>
+    </details>
+
+  </main>
+
+  <div id="modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <form id="form" class="glass-sexy w-full max-w-md p-7 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 id="modal-title" class="text-lg font-bold text-white">Nova operação</h3>
+        <button type="button" id="btn-close" class="text-slate-400 hover:text-white" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-sm font-bold">
+        <label class="cursor-pointer"><input type="radio" name="kind" value="out" class="peer sr-only" checked>
+          <span class="block text-center py-2.5 rounded-xl border border-slate-700 peer-checked:border-rose-400 peer-checked:text-rose-400 peer-checked:bg-rose-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400">Despesa</span></label>
+        <label class="cursor-pointer"><input type="radio" name="kind" value="in" class="peer sr-only">
+          <span class="block text-center py-2.5 rounded-xl border border-slate-700 peer-checked:border-emerald-400 peer-checked:text-emerald-400 peer-checked:bg-emerald-500/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cyan-400">Receita</span></label>
+      </div>
+      <label class="block text-xs text-slate-300">Valor
+        <input id="f-amount" class="field font-num mt-1" type="number" step="0.01" min="0.01" placeholder="0,00" required></label>
+      <label class="block text-xs text-slate-300">Categoria
+        <select id="f-cat" class="field mt-1"></select></label>
+      <label class="block text-xs text-slate-300">Descrição (opcional)
+        <input id="f-desc" class="field mt-1" type="text" maxlength="60"></label>
+      <label class="flex items-center gap-2 text-xs text-slate-300"><input id="f-card" type="checkbox" checked> Pago no cartão</label>
+      <button class="btn-aura w-full py-3 rounded-2xl text-sm font-extrabold">Lançar</button>
+    </form>
+  </div>
+
+  <div id="pick-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+    <div class="glass-sexy w-full max-w-sm p-6 space-y-4">
+      <h3 id="pick-title" class="text-lg font-bold text-white">De qual conta é este extrato?</h3>
+      <p class="text-sm text-slate-300">O CSV da conta corrente e o da poupança têm o mesmo formato, então preciso que você diga qual é.</p>
+      <button id="pick-checking" class="btn-aura w-full py-3 rounded-xl text-sm font-extrabold">Conta corrente</button>
+      <button id="pick-savings" class="btn-ghost w-full py-3 rounded-xl text-sm font-bold text-slate-100">Poupança</button>
+      <button id="pick-cancel" class="w-full text-sm text-slate-400 underline">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 z-50 tag-holo bg-slate-900/95 px-5 py-3 rounded-2xl text-sm font-bold text-cyan-200"></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ---------- UTIL ----------
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const r2 = n => Math.round(n * 100) / 100 + 0;
+    const sum = a => r2(a.reduce((x, t) => x + t.amount, 0));
+    const pad = n => String(n).padStart(2, '0');
+    const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const monthOf = t => t.date.slice(0, 7);
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const CATS = { moradia: '🏠 Moradia', alimentacao: '🛒 Alimentação', lazer: '🎮 Lazer & Viagem', transporte: '🚗 Transporte', outros: '🧾 Outros',
+                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', assinaturas: '🔁 Assinaturas', compras: '🛍️ Compras', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
+                   saques: '🏧 Saques em dinheiro', pessoas: '💸 Pagamentos a pessoas (Zelle)' };   // as 5 antigas primeiro (ordem posicional preservada)
+    const CORE = ['moradia', 'alimentacao', 'lazer', 'transporte', 'outros'];   // categorias antigas: sempre têm teto/envelope; as novas só aparecem quando usadas
+    const EXP = Object.keys(CATS);
+    const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
+    const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
+    const catName = k => plain(CATS[k]);
+    const CATV = 13;   // versão das regras (12 = Cash App/Venmo em compras, ZIP* = BNPL; 7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte', 'gasolina', 'carros', 'roupas'].includes(k));   // onde recorrências (assinaturas) são procuradas
+    // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
+    const TRANSFER_RE = new RegExp([
+      'online (banking )?(scheduled |recurring )?(transfer|xfer)', '\\b(mobile|internal|scheduled|recurring|funds|preauthorized|pre-authorized|automatic|auto|overdraft protection|savings|account) (banking )?(transfer|xfer)',
+      '\\b(transfer|xfer)s?\\b.*\\b(overdrawn|related account|chk|sav|checking|savings)\\b', '\\b(transfer|xfer)s?\\s*(to|from|fr)\\b(?!.*(paypal|venmo|cash ?app|zelle|western union|moneygram|wise\\b|remitly|coinbase|robinhood|wire))',
+      '\\b(to|from)\\s+(chk|sav)\\b', 'keep the change',
+      'payment\\W+thank you|ba electronic payment|autopay|crd epay|credit card (bill )?payment|payment to crd|bank of america credit card.*(payment|pmt)|bkofamerica.*(pmt|payment)'].join('|'), 'i');
+    const BNPL_RE = /afterpay|affirm\b|klarna|sezzle|quadpay|\bzip\s?\*|\bzip(?:\.co\b|\s?co\b|\s?pay\b|\s?money\b)|paypal.{0,30}pay in 4|\bpay in 4\b|\buplift\b|splitit|katapult|progressive leas|\bacima\b|snap finance|bread ?pay|sunbit/i;   // parcelamento de compras (BNPL); 'zip' sozinho não casa (zip code)
+    const DEBT_RE = /midland credit|midland funding|paymore|portfolio recovery|\blvnv\b|cavalry (portfolio|spv)|encore capital/i;   // cobrança de dívida: continua em 'dividas', mas não é parcelamento de compra
+    const RULES = [
+      ['transfer',    TRANSFER_RE],
+      ['pessoas',     /zelle (payment )?to\b(?!.*\bfor\b)/i],   // sem "for ..." não dá para saber o motivo: o usuário recategoriza e o app aprende pelo nome; com "for ..." (ex.: for rent) as outras regras decidem e, sem match, cai em pessoas (abaixo)
+      ['tarifas',     /maintenance fee|monthly (service )?fee|service fee|overdraft|\bnsf\b|atm fee|non-?(bofa|bkofa\w*) atm|foreign (transaction|exchange) fee|wire (transfer )?fee/i],
+      ['saques',      /withdrw|withdrawal|cash withdr|atm withdr/i],
+      ['dividas',     new RegExp(BNPL_RE.source + '|' + DEBT_RE.source, 'i')],
+      ['saude',       /phr elite|dna therapy|oscar ?health|perinat|clinic|medical|pharmac|\bcvs\b|walgreens|dental|dentist|doctor|hospital|urgent care|labcorp|quest diag|optical|pediatr|\bhealth/i],
+      ['impostos',    /lake county t|county tax|tax collector|\birs\b|\bdmv\b|property tax|dept\.? of revenue|tax commissioner|\btaxes?\b/i],
+      ['seguros',     /direct auto|auto ins|car insurance|insurance|\bins\b premium|geico|state farm|progressive ins|allstate|farmers ins|liberty mutual|lemonade|assurant|renters? ins/i],   // seguros (carro, casa, vida): categoria própria; plano de saúde (Oscar) fica em Saúde, que vem antes
+      ['moradia',     /\brent\b(?!\s+a\s+car)|natural gas|gas (bill|co\b|company|service)|teco|res ?prop|mortgage|apartment|\bhoa\b|\belectric\b|duke energy|\bfpl\b|\bwater\b|utilit|comcast|xfinity|spectrum|insurance|geico|state farm|\bat&t\b|verizon|t-mobile|orlando utilities|waste management|home depot|\blowe'?s\b|mini sto|self.?storage|public storage|extra space|cubesmart/i],   // guardamento é custo fixo da casa
+      ['gasolina',    /\bshell\b|exxon|\bmobil\b|chevron|\bbp\b|\bbp#|sunoco|wawa|racetrac|race trac|7-?\s?eleven|circle k|speedway (#|\d|llc|gas)|valero|texaco|marathon (petroleum|gas|oil|#|\d)|citgo|murphy (usa|express)|quik ?trip|\bqt\b ?\d|sheetz|buc-?ee|\bpilot (travel|flying|#|\d)|flying j|love'?s travel|casey'?s|kwik (trip|star)|thorntons|cumberland farms|gulf oil|phillips 66|conoco|\barco\b|\bampm\b|costco (gas|fuel)|sam'?s (club )?fuel|(wm|wal-?mart) fuel|\bgas station\b|(?<!natural )(?<!nat )\bgas\b(?! (bill|co\b|company|service))|\bfuel\b|fastrac|circle ?k(ey)?|murphy ?(atwal|usa|express)|\brebel\b|rotten robbie|royal farms|maverik|holiday station|getgo|go-?mart/i],
+      ['assinaturas', /anthropic|claude\.ai|openai|chatgpt|midjourney|perplexity|\bcursor\b|github copilot|elevenlabs|replit|lovable|runway ?ml|\bx\.ai\b|google gemini|suno\.|hugging ?face|abacus\.ai|oreate/i],
+      ['amazon',      /amazon|amzn/i],
+      ['compras',     /cash ?app|square cash|venmo/i],   // Cash App/Venmo (saída ou entrada): não são transferência própria (TRANSFER_RE os exclui); entrada só vira 'receita' se INCOME_RE casar, senão 'compras' (abate)
+      ['roupas',      /carter'?s|old navy|\bgap (outlet|kids|factory|inc|stores?)\b|\bthe gap\b|h&m|\bzara\b|\bnike\b|adidas|ross dress|tj ?maxx|marshalls|burlington|kohl'?s|macy'?s|children'?s place|gymboree|shein|forever 21|american eagle|hollister|aeropostale|nordstrom|skechers|foot ?locker|shoe carnival|fashion nova|hanes|under armour|lululemon|uniqlo|primark|\btemu\b|\bdsw\b|payless shoe|\bjustice (stores?|clothing|#)|once upon a child|ross stores|oshkosh/i],
+      ['carros',      /car ?wash|mister car|autozone|o'?reilly auto|advance auto|pep boys|napa auto|firestone|discount tire|\bmidas\b|\bmonro\b|valvoline|meineke|jiffy|oil change|auto ?repair|tire (shop|kingdom)|mavis|safelite|auto ?parts|auto detail|car detail|towing|collision|\bmaaco\b|carvana|copart|jiffy lube/i],
+      ['alimentacao', /miller'?s( ale house)?|\bmillers\b|\bbj'?s\b|publix|wal-?mart|wm supercenter|target|costco|kroger|aldi|whole foods|trader joe|restaurant|olive garden|applebee|outback|ihop|denny|cracker barrel|texas roadhouse|chili'?s|mcdonald|starbucks|chipotle|doordash|uber eats|grubhub|pizza|cafe|coffee|bakery|grocery|chick-fil|chick ?-?fil ?-?a|wendy|burger|hoagie|\bdeli\b|sandwich|bagel|taco|sprouts|\blidl\b|food lion|panera|dunkin|domino|popeyes|\bkfc\b|dollar tree|longhorn|logan'?s (roadhouse)?|ruth'?s chris|red lobster|cheesecake factory|bonefish|carrabba|maggiano|red robin|buffalo wild|\bbww\b|bj'?s (restaurant|brewhouse)|hooters|twin peaks|golden corral|bob evans|waffle house|first watch|\bsonic drive|burger king|\bwendy'?s|\bwendys\b|taco bell|popeye|jersey mike|jimmy john|firehouse sub|publix sub|arby'?s|five guys|whataburger|in-?n-?out|shake shack|zaxby|wingstop|raising cane|culver'?s|dairy queen|\bdq\b ?(grill|\d)|krispy kreme|tim hortons|panda express|qdoba|moe'?s (southwest|\d)|papa john|little caesars|pizza hut|marco'?s pizza|tgi ?fridays?|ruby tuesday|\bsubway\b(?! ?(mta|transit|fare|metro))|\bsq ?\*.*\b(grill|kitchen|bbq|sushi|diner|eatery|bistro|tavern|pub|bar)\b|\btst ?\*|diner|\bgrill\b|kitchen|\bbbq\b|barbecue|sushi|taqueria|pizzeria|steakhouse|steak ?house|eatery|bistro|brewery|taproom|ice cream|donut|doughnut|instacart|uber ?\*? ?eats|postmates|seamless|dd ?\*? ?doordash|\bwings?\b|noodle|ramen|pho\b|\bpub\b/i],
+      ['transporte',  /uber|lyft|sunpass|\btoll\b|parking|e-?zpass/i],
+      ['lazer',       /netflix|spotify|hulu|disney|\bhbo\b|youtube|\bamc\b|cinema|theat|\bsteam\b|playstation|xbox|airline|\bdelta air|united air|southwest|hotel|airbnb|marriott|hilton|expedia|apple\.com\/bill|google \*|ticketmaster|stubhub|peacock|paramount|audible|nintendo/i]
+    ];
+    const INCOME_RE = /zelle payment from|atm\b.*\bdeposit|\bdeposit\b|interest earned|\bpayroll\b|direct dep/i;   // entrada de dinheiro nunca vira "reembolso" de um gasto
+    const ruleDesc = d => String(d).replace(/\bx{3,}\w*/gi, ' ').replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ');   // ignora máscaras XXXX e datas do banco
+    const categorize = (desc, amount) => {
+      const d = ruleDesc(desc);
+      if (amount > 0 && !RULES[0][1].test(d) && INCOME_RE.test(d)) return 'receita';
+      for (const [cat, re] of RULES) if (re.test(d)) return cat;
+      if (/zelle (payment )?to\b/i.test(d)) return 'pessoas';
+      if (amount > 0 && /refund|reversal|return|chargeback|credit adj/i.test(d)) return 'outros';   // estorno de loja desconhecida abate gasto, não vira renda
+      return amount > 0 ? 'receita' : 'outros';
+    };
+
+    const norm = d => String(d).toLowerCase().replace(/\d{2,}|#\S+|\*\S*|\b(pos|purchase|debit|card|ach)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
+    const learnedCat = d => { const k = norm(d), L = state.learned; return k && L && Object.prototype.hasOwnProperty.call(L, k) && ALL_CATS[L[k]] ? L[k] : null; };
+    const categorize2 = (d, a) => TRANSFER_RE.test(ruleDesc(d)) ? 'transfer' : learnedCat(d) || categorize(d, a);   // transferência própria vence o aprendizado
+
+    // ---------- ESTADO ----------
+    const KEY = 'aura-titanium-v2';
+    const DEMO_SUBS = [
+      { name: 'Netflix 4K HDR', note: 'Vence em 4 dias', amount: 55.90 },
+      { name: 'Spotify Duo', note: 'Vence em 12 dias', amount: 34.90 },
+      { name: 'ChatGPT Plus', note: 'Vence em 18 dias', amount: 120.00 }
+    ];
+
+    function seed() {
+      const now = new Date(), txs = []; let id = 1;
+      const inc = [21000, 23500, 22000, 25800, 26400, 28500], exp = [9800, 9200, 10500, 9600, 10100, 9420];
+      const split = { moradia: .4034, alimentacao: .2229, lazer: .207, transporte: .0722, outros: .0945 };
+      const last = { moradia: 3800, alimentacao: 2100, lazer: 1950, transporte: 680, outros: 890 };
+      for (let i = 0; i < 6; i++) {
+        const date = isoDate(new Date(now.getFullYear(), now.getMonth() - (5 - i), 5));
+        txs.push({ id: id++, date, desc: 'Salário', amount: inc[i], cat: 'receita', card: false, src: 'demo' });
+        for (const k of CORE) txs.push({ id: id++, date, desc: catName(k), amount: -(i === 5 ? last[k] : r2(exp[i] * split[k])), cat: k, card: k !== 'moradia', src: 'demo' });
+        txs.push({ id: id++, date, desc: 'Para investimentos', amount: -r2(inc[i] - exp[i] - 500), cat: 'transfer', card: false, src: 'demo' });
+      }
+      return { v: 2, catv: CATV, demo: true, cur: 'BRL', hasBalance: true, base: r2(7051.30 - sum(txs)), nextId: id, sav: { base: 0, hasBalance: false, balDate: '' },
+               caps: { moradia: 4500, alimentacao: 2800, lazer: 2000, transporte: 1400, outros: 1500 }, learned: {}, txs };
+    }
+    function emptyState(cur, caps) {
+      return { v: 2, catv: CATV, demo: false, cur, hasBalance: false, base: 0, nextId: 1, sav: { base: 0, hasBalance: false, balDate: '' }, caps, learned: {}, txs: [] };
+    }
+    const valid = s => s && s.v === 2 && (s.cur === 'USD' || s.cur === 'BRL') && Array.isArray(s.txs) && s.caps &&
+      CORE.every(k => typeof s.caps[k] === 'number' && isFinite(s.caps[k])) && typeof s.base === 'number' && isFinite(s.base) && Number.isInteger(s.nextId) &&
+      (s.sav === undefined || (s.sav && typeof s.sav.base === 'number' && isFinite(s.sav.base))) &&
+      s.txs.every(t => t && typeof t.amount === 'number' && isFinite(t.amount) && typeof t.desc === 'string' && (t.acct === undefined || ['checking', 'savings', 'card'].includes(t.acct)) && ALL_CATS[t.cat] && Number.isInteger(t.id) && t.id < s.nextId && /^\d{4}-\d{2}-\d{2}$/.test(t.date));
+    let state;
+    try {
+      const raw = localStorage.getItem(KEY), s = raw && JSON.parse(raw);
+      if (s && Array.isArray(s.txs)) {   // categoria 'ia' foi extinta: manual/escolhida à mão -> assinaturas; o resto é recategorizado pelas regras
+        for (const t of s.txs) if (t && t.cat === 'ia') t.cat = (t.src === 'manual' || t.catMan) ? 'assinaturas' : (typeof t.desc === 'string' && typeof t.amount === 'number' ? categorize(t.desc, t.amount) : 'outros');
+        if (s.learned && typeof s.learned === 'object') for (const k of Object.keys(s.learned)) if (s.learned[k] === 'ia') s.learned[k] = 'assinaturas';
+        if (s.caps && s.caps.ia !== undefined) delete s.caps.ia;
+      }
+      if (valid(s)) state = s;
+      else { if (raw) { try { localStorage.setItem(KEY + '-backup', raw); } catch (e) {} } state = seed(); }
+    } catch (e) { state = seed(); }
+    { const L = {}; if (state.learned && typeof state.learned === 'object' && !Array.isArray(state.learned)) for (const [k, v] of Object.entries(state.learned)) if (k && ALL_CATS[v]) L[k] = v; state.learned = L; }   // campo extra tolerado pelo valid; aqui só higienizado
+    if ((state.catv || 0) < CATV) {   // migração: recategoriza 'outros' antigos com as regras novas, sem tocar no que o usuário escolheu à mão
+      if (!state.demo) for (const t of state.txs) {
+        if (!['outros', 'transporte', 'alimentacao', 'moradia', 'lazer', 'roupas'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
+        const c = categorize(t.desc, t.amount); if (t.cat === 'roupas') { if (c === 'dividas') t.cat = c; continue; }   // v12: 'roupas' só migra para Zip (ZIP* loja) → dívidas
+        if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'assinaturas', 'compras'].includes(c))) t.cat = c;
+      }
+      if (!state.demo) for (const t of state.txs) if (t.cat !== 'transfer' && t.src !== 'manual' && !t.catMan && TRANSFER_RE.test(ruleDesc(t.desc))) t.cat = 'transfer';   // v6: transferências próprias salvas como renda/gasto
+      if (!state.demo) pairTransfers(state.txs);
+      if (!state.demo) {
+        const looksTr = d => TRANSFER_RE.test(ruleDesc(d)) || /transf|xfer|\b(sav|chk)\b|saving|checking/i.test(d);
+        // atalhos antigos (Café/Gasolina/Cinema) criavam lançamentos manuais sem querer: remove só os de 12/12 com o valor exato do atalho
+        const QJ = { 'Café/Lanche': -15, 'Gasolina': -100, 'Cinema': -90 };
+        state.txs = state.txs.filter(t => !(t.src === 'manual' && t.date === '2026-12-12' && QJ[t.desc] === t.amount));
+        for (const t of state.txs) {
+          if (t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
+          if (t.cat === 'transfer' && !looksTr(t.desc)) { t.cat = categorize(t.desc, t.amount); continue; }   // par casado por engano (mesmo valor): volta a ser gasto/receita
+          if (t.amount > 0 && t.cat !== 'transfer' && t.cat !== 'receita' && INCOME_RE.test(ruleDesc(t.desc))) t.cat = 'receita';
+        }
+      }
+      state.catv = CATV; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    state.sav = { base: +(state.sav && state.sav.base) || 0, hasBalance: !!(state.sav && state.sav.hasBalance), balDate: (state.sav && state.sav.balDate) || '', stmtEnd: state.sav && state.sav.stmtEnd, stmtDate: (state.sav && state.sav.stmtDate) || '', fixed: !!(state.sav && state.sav.fixed) };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } };
+
+    const fmt = v => v.toLocaleString(state.cur === 'USD' ? 'en-US' : 'pt-BR', { style: 'currency', currency: state.cur });
+    const fmtShort = v => fmt(v).replace(/[.,]00$/, '');
+
+    // ---------- DERIVADOS ----------
+    const ACCT = { checking: 'Conta corrente', savings: 'Poupança', card: 'Cartão' };
+    const acctOf = t => t.acct || (t.card && t.src === 'boa' ? 'card' : 'checking');
+    const isReal = t => t.cat !== 'transfer';   // corrente e poupança entram em receitas e gastos (transferências entre elas ficam de fora)
+    // par corrente<->poupança: mesmo valor com sinal oposto em até 3 dias, e pelo menos um lado com cara de transferência (SimpleFIN descreve diferente do CSV)
+    function pairTransfers(txs) {
+      const LOOSE_TR = /transf|xfer|\b(sav|chk)\b|saving|checking/i, ac = t => t.acct || (t.card && t.src === 'boa' ? 'card' : 'checking');
+      const cand = txs.filter(t => ac(t) !== 'card' && t.src !== 'manual' && !t.catMan);
+      const day = t => Date.parse(t.date + 'T00:00:00Z'), used = new Set();
+      for (const t of cand) {
+        if (used.has(t) || t.amount === 0) continue;
+        const u = cand.find(x => x !== t && !used.has(x) && ac(x) !== ac(t) && Math.abs(x.amount + t.amount) < .005 && Math.abs(day(x) - day(t)) <= 3 * 864e5 && (LOOSE_TR.test(t.desc) && LOOSE_TR.test(x.desc)));
+        if (u) { used.add(t); used.add(u); t.cat = 'transfer'; u.cat = 'transfer'; }
+      }
+    }
+    const inBalance = t => acctOf(t) === 'checking';                       // compras do CSV do cartão não mexem no saldo da conta corrente
+    const acctSum = a => sum(state.txs.filter(t => acctOf(t) === a));
+    const realTxsIn = m => state.txs.filter(t => monthOf(t) === m && isReal(t));
+    const SUB_BRANDS = /anthropic|claude\.ai|openai|chatgpt|netflix|spotify|hulu|disney|hbo|max\.com|youtube|apple\.com\/bill|itunes|icloud|google one|google storage|amazon prime|prime video|audible|peacock|paramount|adobe|dropbox|microsoft 365|msft|office 365|github|cursor|midjourney|perplexity|canva|notion|zoom|duolingo|planet fitness|sirius|nytimes|1password|lastpass|grammarly|openrouter/i;   // marcas de assinatura conhecidas: bastam 2 cobranças
+    const subKey = d => { const m = d.match(SUB_BRANDS); return m ? 'brand:' + m[0].toLowerCase() : d.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18); };
+    function nextCharge(last, paid, cur) {   // estimativa: mesmo dia, neste mês (ainda não cobrada) ou no seguinte (já paga)
+      let [y, m] = (cur || last.slice(0, 7)).split('-').map(Number); if (paid) { m++; if (m > 12) { m = 1; y++; } }
+      const dim = new Date(y, m, 0).getDate(), d = Math.min(+last.slice(8, 10), dim);
+      return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+    }
+    function detectSubs(curMonth) {
+      const g = Object.create(null);   // sem protótipo: descrições como 'constructor' não podem colidir
+      for (const t of state.txs) {
+        if (t.amount >= 0 || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
+        const k = subKey(t.desc);
+        if (!k) continue;
+        const e = g[k] || (g[k] = { months: new Set(), last: t, brand: k.startsWith('brand:') });
+        e.months.add(monthOf(t)); (e.amts || (e.amts = [])).push(-t.amount);
+        if (t.date >= e.last.date) e.last = t;
+      }
+      const newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      const stable = e => { const la = -e.last.amount; return e.amts.every(a => Math.abs(a - la) <= .1 * la); };
+      const recent = e => (Date.parse(newest) - Date.parse(e.last.date)) / 864e5 <= 45;
+      return Object.values(g).filter(e => e.months.size >= (e.brand ? 2 : 3) && recent(e) && stable(e))
+        .map(e => ({ name: e.last.desc, amount: -e.last.amount, paid: e.months.has(curMonth), next: nextCharge(e.last.date, e.months.has(curMonth), curMonth) }))
+        .sort((a, b) => b.amount - a.amount).slice(0, 5);
+    }
+
+    function totals(ts) {
+      const net = Object.fromEntries(EXP.map(k => [k, r2(-sum(ts.filter(t => t.cat === k)))]));   // estorno maior que o gasto do mês continua abatendo
+      const byCat = Object.fromEntries(EXP.map(k => [k, Math.max(0, net[k])]));
+      return { income: sum(ts.filter(t => t.amount > 0 && !EXP.includes(t.cat))), spent: r2(EXP.reduce((a, k) => a + net[k], 0)), byCat };
+    }
+
+    // ---------- EXPLICAÇÃO ----------
+    const US_ST = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(' '));
+    const CITY_PRE = new Set(['WINTER', 'SAN', 'LAKE', 'PALM', 'NEW', 'FORT', 'PORT', 'ST', 'SAINT', 'LAS', 'LOS', 'WEST', 'EAST', 'NORTH', 'SOUTH', 'DAYTONA', 'CORAL', 'BOCA', 'MOUNT', 'HAINES']);
+    const KEEP_UP = new Set(['LLC', 'INC', 'LP', 'LLP', 'USA', 'ATM', 'CO']);
+    const titleCase = s => s.toLowerCase().replace(/[a-zà-ÿ][a-zà-ÿ'.-]*/g, w => KEEP_UP.has(w.toUpperCase()) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1));
+    const KNOWN = [   // [padrão, rótulo, mantém cidade?]
+      [/^zelle|^online banking transfer/i, null, false],
+      [/maintenance fee/i, 'Tarifa mensal do banco', false],
+      [/interest (earned|paid)/i, 'Juros da poupança', false],
+      [/(bkofamerica|bank of america|\bboa\b).*(withdr|atm w)/i, 'Saque no caixa (Bank of America)', false],
+      [/(bkofamerica|bank of america|\bboa\b).*deposit|^atm.*deposit|mobile deposit/i, 'Depósito (Bank of America)', false],
+      [/^affirm/i, 'AFFIRM (parcela)', false],
+      [/^afterpay/i, 'AFTERPAY (parcela)', false],
+      [/^midland credit/i, 'MIDLAND CREDIT (cobrança de dívida)', false],
+      [/oscar ?health/i, 'OSCAR HEALTH (plano de saúde)', false],
+      [/direct auto ins/i, 'DIRECT AUTO (seguro do carro)', false],
+      [/res ?prop/i, 'ALUGUEL — ResProp (moradia)', false],
+      [/^wm supercenter|^wal-?mart/i, 'WALMART', true]
+    ];
+    function cleanDesc(raw) {   // descrição do banco -> texto legível (sem códigos, XXXX, confirmações)
+      let s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      const orig = s;
+      let m;
+      if ((m = /^online banking transfer (from|to) (chk|sav)\w*/i.exec(s))) {
+        const sav = /sav/i.test(m[2]), from = /from/i.test(m[1]);
+        return `Transferência ${from ? 'da' : 'para a'} ${sav ? 'poupança' : 'conta corrente'}`;
+      }
+      if ((m = /^zelle (?:money |payment )?(?:payment )?(to|from)\s+(.*)$/i.exec(s))) {
+        const who = m[2].split(/\s+(?:for\b|memo\b|conf\w*|#|ref\b|id\b)/i)[0].replace(/\S*X{3,}\S*/g, '').replace(/\b[A-Z0-9]*\d[A-Z0-9]{5,}\b/g, '').replace(/[\s:#-]+$/, '').trim();
+        return `Zelle ${/^to$/i.test(m[1]) ? 'enviado' : 'recebido'}${who ? ' — ' + titleCase(who) : ''}`;
+      }
+      s = s.replace(/^(?:checkcard|mobile purchase|purchase authorized on \d\d\/\d\d|purchase|debit card purchase|pos (?:purchase|debit)|card purchase|recurring (?:payment|purchase))\s+(?:\d{4}\s+|\d\d\/\d\d\s+)?/i, '')
+           .replace(/\S*X{3,}\S*/g, ' ')
+           .replace(/\b(?:confirmation|conf)\s*#?\s*:?\s*\S*/gi, ' ')
+           .replace(/\bfiler id\b.*$/i, ' ')
+           .replace(/\b(?:web|ppd|ccd)\s+id:?\s*\S*/gi, ' ')
+           .replace(/\s+(?:web|ppd|ccd)(?:\s+pmts?)?\s*$/i, ' ')
+           .replace(/^(?:sq|tst|pp|pl|py|dd|gg|bt)\s*\*\s*/i, '')
+           .replace(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\b/g, ' ')
+           .replace(/\s+/g, ' ').trim();
+      for (const [re, label, keepCity] of KNOWN) if (re.test(s) && label) {
+        if (!keepCity) return label;
+        const st = / ([A-Z][A-Za-z.' -]*? [A-Z]{2})$/.exec(s);
+        return label + (st && US_ST.has(st[1].slice(-2)) ? ' — ' + titleCase(st[1].slice(0, -3)) + ' ' + st[1].slice(-2) : '');
+      }
+      s = s.replace(/\b(FRANCISCO|ORLANDO|CLERMONT|KISSIMMEE|MIAMI|TAMPA|ASTOR|LEESBURG|OCALA|DAVENPORT|MINNEOLA|GROVELAND|MONTVERDE|SEATTLE|DALLAS|ATLANTA|HOUSTON)([A-Z]{2})\b/g, (a, c, st) => US_ST.has(st) ? c + ' ' + st : a);
+      let merchant = s, loc = '';
+      const h = /^(.*?)\s*#\s*\d+\s*(.*)$/.exec(s);
+      const tk = s.split(' ');
+      if (h && h[1]) { merchant = h[1]; loc = h[2]; }
+      else if (tk.length >= 3 && US_ST.has(tk[tk.length - 1]) && /^[A-Za-z.'-]{4,}$/.test(tk[tk.length - 2])) {
+        const n = tk.length, two = n >= 4 && CITY_PRE.has(tk[n - 3].toUpperCase());
+        merchant = tk.slice(0, two ? n - 3 : n - 2).join(' '); loc = tk.slice(two ? n - 3 : n - 2).join(' ');
+      }
+      merchant = merchant.replace(/\s*#\s*\d+/g, '').replace(/\b\d{3,}\b/g, ' ').replace(/\s+/g, ' ').replace(/[\s*,.-]+$/, '').trim();
+      loc = loc.replace(/\b\d{3,}\b/g, ' ').replace(/\s+/g, ' ').trim();
+      const lt = loc.split(' ');
+      loc = lt.length >= 2 && US_ST.has(lt[lt.length - 1]) ? titleCase(lt.slice(0, -1).join(' ')) + ' ' + lt[lt.length - 1] : titleCase(loc);
+      if (!merchant) return orig;
+      return merchant + (loc ? ' — ' + loc : '');
+    }
+
+    function subName(raw) {   // nome curto p/ listas de assinaturas: só a marca, sem códigos/iniciais/pessoas; o nome completo vai no title
+      let s = cleanDesc(raw).split(' — ')[0].replace(/\s+/g, ' ').trim();
+      if (/^midland credit/i.test(s)) return 'Midland Credit';
+      if (/anthropic|claude\.ai/i.test(s)) return 'Anthropic · Claude';
+      let w = s.split(' ').filter(x => !/\d/.test(x) && !/^[#*]/.test(x));
+      const i = w.findIndex((x, j) => j >= 2 && /^[A-Za-z]\.?$/.test(x));   // inicial de pessoa (ex. "M Bass")
+      if (i > 0) w = w.slice(0, i);
+      w = w.filter((x, j) => j < 1 || !/^(?:payments?|pmts?|ppd|web|ccd)$/i.test(x));
+      let o = w.join(' ').replace(/[\s*,.-]+$/, '');
+      if (o.length > 28) { const c = o.slice(0, 28), k = c.lastIndexOf(' '); o = (k >= 10 ? c.slice(0, k) : c).replace(/[\s*,.-]+$/, ''); }
+      return o || s.slice(0, 28);
+    }
+    const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const CAT_EXPLAIN = [   // por chave ou rótulo da categoria (também cobre categorias novas)
+      [/seguro/, 'Seguro do carro, da casa ou de vida, pago todo mês ou por período.'],
+      [/saude/, 'Plano de saúde, consultas, clínicas e farmácia.'],
+      [/divida|parcela/, 'Parcelas de compras (Afterpay, Affirm) e cobranças de dívida (Midland). É dinheiro já comprometido.'],
+      [/imposto/, 'Impostos e taxas do governo ou do condado.'],
+      [/tarifa/, 'Taxas que o próprio banco cobra, como a mensalidade da conta.'],
+      [/saque/, 'Dinheiro tirado no caixa eletrônico. O app não sabe em que foi usado.'],
+      [/pessoa/, 'Pagamentos feitos direto para pessoas ou empresas pequenas, em geral por Zelle.'],
+      [/moradia/, 'Aluguel, contas da casa (luz, água, internet) e itens para a casa.'],
+      [/alimenta/, 'Mercado, restaurantes e delivery.'],
+      [/amazon/, 'Compras na Amazon (inclui Prime).'],
+      [/compra/, 'Pagamentos por Cash App e Venmo e outras compras avulsas.'],
+      [/roupa/, 'Roupas e calçados.'],
+      [/carros/, 'Lavagem, peças, óleo, pneus e oficina.'],
+      [/assinatura|anthropic/, 'Serviços cobrados todo mês ou todo ano (Claude, ChatGPT, streaming...)'],
+      [/seguro|insurance/, 'Seguro do carro, da casa e outros seguros (Direct Auto, Geico, State Farm...).'],
+      [/gas station|gasolina/, 'Postos de gasolina (Shell, 7-Eleven, Wawa, RaceTrac, Circle K...).'],
+      [/transporte/, 'Pedágio, estacionamento e apps de transporte.'],
+      [/lazer/, 'Streaming, passeios e viagens.'],
+      [/outros/, 'Gastos que não se encaixam nas outras categorias. Vale revisar os maiores.']
+    ];
+    const catExplain = k => { const key = noAcc(k + ' ' + (CATS[k] || '')); const hit = CAT_EXPLAIN.find(([re]) => re.test(key)); return hit ? hit[1] : 'Gastos agrupados nesta categoria.'; };
+    const INST_RE = new RegExp(BNPL_RE.source + '|' + DEBT_RE.source + '|lvnv|cavalry', 'i');
+    const BNPL_NAMES = [[/paypal.{0,30}pay in 4|\bpay in 4\b/i, 'PayPal Pay in 4'], [/afterpay/i, 'Afterpay'], [/affirm/i, 'Affirm'], [/klarna/i, 'Klarna'], [/sezzle/i, 'Sezzle'], [/quadpay|\bzip/i, 'Zip'], [/uplift/i, 'Uplift'], [/splitit/i, 'Splitit'], [/katapult/i, 'Katapult'], [/progressive leas/i, 'Progressive Leasing'], [/acima/i, 'Acima'], [/snap finance/i, 'Snap Finance'], [/bread ?pay/i, 'Bread Pay'], [/sunbit/i, 'Sunbit']];
+    const bnplName = d => { if (!BNPL_RE.test(d)) return null; const hit = BNPL_NAMES.find(([re]) => re.test(d)); return hit ? hit[1] : null; };
+    const DEBT_NAMES = [[/midland/i, 'Midland Credit'], [/paymore/i, 'Paymore'], [/portfolio recovery/i, 'Portfolio Recovery'], [/lvnv/i, 'LVNV'], [/cavalry/i, 'Cavalry'], [/encore/i, 'Encore Capital']];
+    const instName = d => { const b = bnplName(d); if (b) return b; const hit = DEBT_NAMES.find(([re]) => re.test(d)); return hit ? hit[1] : 'Outras cobranças'; };
+    const instKind = d => bnplName(d) ? 'bnpl' : 'debt';
+    const FEE_RE = /maintenance fee|monthly fee|service fee|overdraft|nsf fee|insufficient funds/i;
+
+    function originOf(t) {   // agrupa entradas por origem (Zelle por pessoa, juros, depósitos, descrição)
+      const c = cleanDesc(t.desc);
+      if (/^Zelle recebido/.test(c)) return 'Zelle de ' + (c.split(' — ')[1] || 'pessoa não identificada');
+      if (/interest|juros/i.test(t.desc)) return 'Juros';
+      if (/deposit|payroll|direct dep/i.test(t.desc)) return 'Depósitos';
+      return c || 'Outros';
+    }
+    function explainData(tab, m) {
+      const acctOk = t => tab === 'all' || acctOf(t) === tab;
+      const listFor = mm => tab === 'savings' ? state.txs.filter(t => monthOf(t) === mm && acctOf(t) === 'savings' && t.cat !== 'transfer') : realTxsIn(mm).filter(acctOk);
+      const months = [...new Set(state.txs.map(monthOf))].sort();   // meses com lançamentos
+      const prev = months.filter(x => x < m).pop() || null;
+      const list = listFor(m), T = totals(list), P = prev ? totals(listFor(prev)) : null;
+      const income = T.income, spent = T.spent, net = r2(income - spent);
+      const tr = state.txs.filter(t => monthOf(t) === m && t.cat === 'transfer' && acctOk(t));
+      const transfersIn = r2(sum(tr.filter(t => t.amount > 0)));
+      const newest = state.txs.reduce((x, t) => t.date > x ? t.date : x, '');
+      const [y, mo] = m.split('-').map(Number), dim = new Date(y, mo, 0).getDate();
+      const partial = newest.slice(0, 7) === m && +newest.slice(8) < dim ? newest : null;
+      const top = EXP.map(k => ({ k, v: T.byCat[k] })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5)
+        .map(x => ({ ...x, pct: spent > 0 ? Math.round(x.v / spent * 100) : 0, why: catExplain(x.k) }));
+      const spendTx = list.filter(t => t.amount < 0 && EXP.includes(t.cat));
+      const big = spendTx.slice().sort((a, b) => a.amount - b.amount || b.date.localeCompare(a.date)).slice(0, 5);
+      const instTx = spendTx.filter(t => INST_RE.test(t.desc) || /d[ií]vida|parcela/i.test(CATS[t.cat] || ''));
+      const g = {};
+      for (const t of instTx) { const n = instName(t.desc); (g[n] = g[n] || { name: n, kind: instKind(t.desc), n: 0, v: 0 }); g[n].n++; g[n].v = r2(g[n].v - t.amount); }
+      const inst = { total: r2(Object.values(g).reduce((a, x) => a + x.v, 0)), count: instTx.length, groups: Object.values(g).sort((a, b) => b.v - a.v) };
+      inst.share = income > 0 ? inst.total / income * 100 : null;
+      inst.over = inst.total > 0 && (income > 0 ? inst.share > 15 : true);
+      const og = {};
+      for (const t of list.filter(t => t.amount > 0 && !EXP.includes(t.cat))) {
+        const key = originOf(t);
+        (og[key] = og[key] || { name: key, n: 0, v: 0 }); og[key].n++; og[key].v = r2(og[key].v + t.amount);
+      }
+      const origins = Object.values(og).sort((a, b) => b.v - a.v);
+      let alert = null;
+      const fees = state.txs.filter(t => monthOf(t) === m && acctOk(t) && t.amount < 0 && FEE_RE.test(t.desc));
+      if (fees.length) alert = `Você pagou ${fmt(r2(-sum(fees)))} de tarifa do banco${fees.length > 1 ? ` (${fees.length} cobranças)` : ''} neste mês. Vale perguntar ao banco como evitar essa cobrança.`;
+      else if (P && P.spent > 0 && spent - P.spent >= 50 && spent > P.spent * 1.3) alert = `Seus gastos subiram ${Math.round((spent - P.spent) / P.spent * 100)}% em relação a ${monthLabel(prev)} (${fmt(P.spent)} para ${fmt(spent)}).`;
+      return { tab, month: m, prev, list, T, P, income, spent, net, transfersIn, partial, top, big, inst, origins, alert };
+    }
+    function explainSentences(x) {
+      const mes = monthLabel(x.month), pv = x.prev && monthLabel(x.prev);
+      const s1 = `Em ${mes} entraram ${fmt(x.income)} de dinheiro de verdade${x.transfersIn > 0 ? `, sem contar ${fmt(x.transfersIn)} de transferências entre suas próprias contas, que não são renda` : ''}.`;
+      const s2 = x.net >= 0 ? `Saíram ${fmt(x.spent)} em gastos e sobraram ${fmt(x.net)}${x.income > 0 ? ` (${Math.round(x.net / x.income * 100)}% do que entrou)` : ''}.`
+        : `Saíram ${fmt(x.spent)} em gastos, ${fmt(-x.net)} a mais do que entrou.`;
+      const cmp = (a, b, w) => { const d = r2(a - b); return d === 0 ? `${w} igual` : `${w} ${fmt(Math.abs(d))} ${d > 0 ? 'a mais' : 'a menos'}`; };
+      const s3 = x.P ? `Em comparação com ${pv}, ${cmp(x.income, x.P.income, 'entrou')} e ${cmp(x.spent, x.P.spent, 'saiu')}.` : 'Não há mês anterior para comparar.';
+      return [s1, s2, s3];
+    }
+    function bnplData(m, win) {   // BNPL (Affirm, Klarna, Afterpay, Zip, Sezzle...) nos últimos `win` meses até m, nas duas contas; estornos do mesmo provedor abatem
+      const [y, mo] = m.split('-').map(Number), ms = [];
+      for (let i = 0; i < win; i++) { const dt = new Date(y, mo - 1 - i, 1); ms.push(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0')); }
+      const g = {};
+      let income = 0;
+      for (const mm of ms) {
+        const L = realTxsIn(mm); income = r2(income + totals(L).income);
+        for (const t of L) { const n = bnplName(t.desc); if (!n) continue;
+          const e = g[n] || (g[n] = { name: n, n: 0, out: 0, net: 0, last: '' });
+          e.net = r2(e.net - t.amount);
+          if (t.amount < 0) { e.n++; e.out = r2(e.out - t.amount); if (t.date > e.last) e.last = t.date; } }
+      }
+      const groups = Object.values(g).filter(e => e.n > 0).map(e => ({ name: e.name, n: e.n, total: Math.max(0, e.net), last: e.last, avg: r2(Math.max(0, e.net) / e.n) })).sort((a, b) => b.total - a.total);
+      const total = r2(groups.reduce((a, e) => a + e.total, 0));
+      const pct = income > 0 ? total / income * 100 : null;
+      return { month: m, win, months: ms, groups, total, monthly: r2(total / win), income, pct, over: total > 0 && pct !== null && pct > 15, count: groups.reduce((a, e) => a + e.n, 0) };
+    }
+    let parcWin = 1;
+    function renderParcelas(d, empty) {
+      const sec = $('parc'), body = $('parc-body');
+      sec.classList.toggle('hidden', empty);
+      if (empty) { body.innerHTML = ''; return; }
+      document.querySelectorAll('#parc-tabs [data-pwin]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pwin === parcWin));
+      const x = bnplData(d.cur, parcWin);
+      const intro = '<p>Parcelamento é quando você paga uma compra em vezes; cada cobrança abaixo é uma parcela que já saiu da conta.</p>';
+      if (!x.groups.length) { body.innerHTML = intro + '<p class="xp-muted">Nenhum parcelamento encontrado nos seus extratos</p>'; return; }
+      const dm = s => s.slice(8) + '/' + s.slice(5, 7);
+      const per = parcWin === 1 ? monthLabel(d.cur) : 'os últimos 3 meses';
+      const rows = x.groups.map(e => `<li class="pc-row" title="${esc(e.name)}"><span class="pc-l"><span class="pc-name">${esc(e.name)}</span><span class="xp-muted">${e.n} ${e.n === 1 ? 'cobrança' : 'cobranças'} · última em ${dm(e.last)} · média ${esc(fmt(e.avg))}</span></span><span class="pc-amt">${esc(fmt(e.total))}</span></li>`).join('');
+      const share = x.pct === null ? 'sem entradas para comparar' : `${Math.round(x.pct)}% do que entrou`;
+      const sum_ = parcWin === 1 ? `Comprometido com parcelas em ${esc(monthLabel(d.cur))}: <strong>${esc(fmt(x.total))}</strong> (${share}).` : `Comprometido com parcelas em ${per}: <strong>${esc(fmt(x.total))}</strong>, em média <strong>${esc(fmt(x.monthly))}</strong> por mês (${share}).`;
+      body.innerHTML = `${intro}<p>${sum_}</p><ul>${rows}</ul>${x.over ? '<p class="xp-alert" role="note">Atenção: as parcelas passam de 15% do que entrou. Vale evitar novos parcelamentos até aliviar esse total.</p>' : x.pct === null ? '<p class="xp-alert" role="note">Há parcelas e nenhuma entrada para comparar.</p>' : ''}`;
+    }
+    function renderExplain(d, empty) {
+      const sec = $('explain'), body = $('xp-body');
+      sec.classList.toggle('hidden', empty);
+      if (empty) { body.innerHTML = ''; return; }
+      const tab = acctTab;
+      document.querySelectorAll('#xp-tabs [data-xtab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.xtab === tab));
+      if (state.demo) { body.innerHTML = '<p>Estes são valores de demonstração. Importe seu extrato para ver aqui, em palavras simples, o que entrou, o que saiu e para onde foi o dinheiro.</p>'; return; }
+      const x = explainData(tab, d.cur), none = !x.list.length;
+      const nm = { all: 'as duas contas', checking: 'a conta corrente', savings: 'a poupança', card: 'o cartão' }[tab] || 'a conta';
+      if (none) { body.innerHTML = `<p>Sem lançamentos em ${esc(monthLabel(d.cur))} para ${nm}. Escolha outro mês ou outra conta.</p>`; return; }
+      const row = (l, sub, amt, pct) => `<li class="xp-row"><span><span>${l}</span>${sub ? `<span class="xp-muted" style="display:block">${sub}</span>` : ''}${pct === undefined ? '' : `<span class="xp-bar" style="display:block" aria-hidden="true"><span style="width:${Math.min(100, pct)}%"></span></span>`}</span><span class="amt">${amt}</span></li>`;
+      const sents = explainSentences(x).map(s => `<p>${esc(s)}</p>`).join('');
+      const note = [x.partial ? `Mês em andamento: dados até ${x.partial.slice(8)}/${x.partial.slice(5, 7)}, então a comparação com o mês anterior pode parecer favorável.` : '',
+        tab === 'all' ? '' : `Mostrando só ${nm}.`].filter(Boolean).map(t => `<p class="xp-muted">${esc(t)}</p>`).join('');
+      const savNote = tab === 'all' && state.txs.some(t => monthOf(t) === d.cur && acctOf(t) === 'savings' && t.cat !== 'transfer') ? '<p class="xp-muted">Este resumo soma a conta corrente e a poupança. Transferências entre as duas não contam como renda nem como gasto.</p>' : '';
+      const topH = x.top.length ? `<ul>${x.top.map(c => row(`${esc(catName(c.k))} <span class="xp-muted">(${c.pct}%)</span>`, esc(c.why), esc(fmt(c.v)), c.pct)).join('')}</ul>` : '<p class="xp-muted">Sem gastos neste mês.</p>';
+      const bigH = x.big.length ? `<ul>${x.big.map(t => `<li class="xp-row" title="${esc(t.desc)}"><span><span>${esc(cleanDesc(t.desc))}</span><span class="xp-muted" style="display:block">${t.date.slice(8)}/${t.date.slice(5, 7)} · ${esc(catName(t.cat))}</span></span><span class="amt">${esc(fmt(-t.amount))}</span></li>`).join('')}</ul>` : '<p class="xp-muted">Nenhum gasto neste mês.</p>';
+      const I = x.inst;
+      const instH = I.count ? `<p>${esc(fmt(I.total))} em ${I.count} ${I.count === 1 ? 'cobrança' : 'cobranças'}${I.share === null ? '' : `, ${Math.round(I.share)}% do que entrou`}.</p>${[['bnpl', 'Parcelamento de compras'], ['debt', 'Cobrança de dívida']].map(([k, tt]) => { const gs = I.groups.filter(gp => k === 'bnpl' ? gp.kind === 'bnpl' : gp.kind !== 'bnpl'); return gs.length ? `<p class="xp-muted" style="margin-top:.5rem">${tt}</p><ul>${gs.map(gp => row(esc(gp.name), `${gp.n} ${gp.n === 1 ? 'cobrança' : 'cobranças'}`, esc(fmt(gp.v)))).join('')}</ul>` : ''; }).join('')}${I.over ? `<p class="xp-alert" role="note">${I.share === null ? 'Há parcelas neste mês e nenhuma entrada para comparar.' : 'Atenção: as parcelas passam de 15% do que entrou.'}</p>` : ''}` : '<p class="xp-muted">Nenhuma parcela ou cobrança de dívida neste mês.</p>';
+      const inH = x.origins.length ? `<ul>${x.origins.map(o => row(esc(o.name), `${o.n} ${o.n === 1 ? 'entrada' : 'entradas'}`, esc(fmt(o.v)))).join('')}<li class="xp-row" style="font-weight:800"><span>Total que entrou</span><span class="amt">${esc(fmt(x.income))}</span></li></ul>` : '<p class="xp-muted">Nenhum dinheiro entrou neste mês.</p>';
+      body.innerHTML = `<div class="xp-sentences">${sents}${note}${savNote}</div>
+        ${x.alert ? `<div class="xp-alert" role="note"><p><strong>Alerta:</strong> ${esc(x.alert)}</p></div>` : ''}
+        <div class="xp-cols">
+          <div><h3>Para onde foi o dinheiro</h3>${topH}</div>
+          <div><h3>Dinheiro que entrou</h3>${inH}</div>
+          <div><h3>Maiores gastos do mês</h3>${bigH}</div>
+          <div><h3>Parcelas e cobranças</h3>${instH}</div>
+        </div>`;
+    }
+
+    const openEnv = new Set(), openGrp = new Set(), allEnv = new Set();   // estado dos envelopes abertos (só em memória; sobrevive ao render())
+    const ENV_LIMIT = 8;
+    let viewMonth = null;   // mês escolhido pelo usuário (null = o mais recente)
+
+    function derive() {
+      const today = new Date();
+      const allMonths = [...new Set(state.txs.map(monthOf))].sort();
+      const realMonths = allMonths.filter(m => state.txs.some(t => monthOf(t) === m && (isReal(t) || inBalance(t))));
+      const latest = realMonths.at(-1) || allMonths.at(-1) || `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
+      const months = [];   // sequência contínua: meses sem lançamento aparecem (zerados) e repetem o saldo
+      if (allMonths.length) for (let [y, mo] = allMonths[0].split('-').map(Number); `${y}-${pad(mo)}` <= latest; mo === 12 ? (y++, mo = 1) : mo++) months.push(`${y}-${pad(mo)}`);
+      const cur = viewMonth && months.includes(viewMonth) ? viewMonth : latest;
+      const inM = realTxsIn(cur);
+      const { income, spent, byCat } = totals(inM);
+      const outflow = ts => r2(-sum(ts.filter(t => t.amount < 0)));
+      const knownTotal = (a, b) => a === null && b === null ? null : r2((a || 0) + (b || 0));
+      const monthTotals = Object.fromEntries(months.map(m => [m, totals(realTxsIn(m))]));
+      const cardUsed = outflow(inM.filter(t => t.card));
+      const subs = state.demo ? DEMO_SUBS.map(s => ({ ...s, paid: false })) : detectSubs(latest);
+      const subsDue = r2(subs.filter(s => !s.paid).reduce((a, s) => a + s.amount, 0));
+      const balance = r2(state.base + sum(state.txs.filter(inBalance)));
+      const chartMonths = months.slice(-12).map(m => ({ m, inc: monthTotals[m].income, out: monthTotals[m].spent }));
+      const inCur = a => state.txs.filter(t => acctOf(t) === a && monthOf(t) === cur);
+      const savBal = state.sav.hasBalance ? r2(state.sav.base + acctSum('savings')) : null;
+      const accts = {
+        checkingBal: state.hasBalance ? balance : null,
+        checkingOut: outflow(inCur('checking')),
+        savingsBal: savBal,
+        savingsIn: sum(inCur('savings').filter(t => t.amount > 0)),
+        savingsOut: outflow(inCur('savings'))
+      };
+      const firstOf = a => state.txs.reduce((m, t) => acctOf(t) === a && (!m || monthOf(t) < m) ? monthOf(t) : m, '');
+      const firstMonth = { checking: firstOf('checking'), savings: firstOf('savings') };
+      const endBal = (a, m) => {
+        if (!firstMonth[a] || m < firstMonth[a]) return null;   // antes do primeiro lançamento da conta não há saldo conhecido
+        return r2((a === 'savings' ? state.sav.base : state.base) + sum(state.txs.filter(t => acctOf(t) === a && monthOf(t) <= m)));
+      };
+      const monthRows = months.map(m => {
+        const T = monthTotals[m], net = r2(T.income - T.spent);
+        const chk = state.hasBalance ? endBal('checking', m) : null, sav = state.sav.hasBalance ? endBal('savings', m) : null;
+        return { m, inc: T.income, out: T.spent, net, rate: T.income > 0 ? net / T.income * 100 : null, chk, sav, total: knownTotal(chk, sav) };
+      }).reverse();
+      const nowTotal = knownTotal(accts.checkingBal, accts.savingsBal);
+      return { cur, latest, months, monthRows, nowTotal, income, spent, byCat, cardUsed, subs, subsDue, balance, chartMonths, accts };
+    }
+
+    // ---------- RENDER ----------
+    let chart = null, lastChartMonths = [];
+
+    function monthDate(m) {
+      const [y, mo] = m.split('-').map(Number);
+      return new Date(y, mo - 1, 1);
+    }
+    function monthLabel(m) {
+      return monthDate(m).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+    function rateColor(rate) {
+      if (rate >= 40) return 'text-emerald-400';
+      if (rate >= 0) return 'text-amber-300';
+      return 'text-rose-400';
+    }
+
+    const OUTROS_NOTE = 'Outros = compras que o app não soube encaixar em nenhuma categoria. Abra para ver quais são e mude a categoria: o app aprende o nome e não pergunta de novo.';
+    const catSelect = t => `<select data-cat="${t.id}" class="field" aria-label="Categoria de ${esc(cleanDesc(t.desc) || t.desc)}">${Object.entries(ALL_CATS).map(([c, l]) => `<option value="${c}" ${c === t.cat ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    function envLine(t) {   // uma transação do envelope (mesmos dados de 'Últimas operações')
+      const name = cleanDesc(t.desc) || t.desc, ref = t.amount > 0;
+      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref ? ' (estorno)' : ''}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
+        <div class="env-sub"><span>${acctOf(t) === 'savings' ? 'Poupança' : acctOf(t) === 'card' ? 'Cartão' : 'Corrente'}</span>${catSelect(t)}</div></li>`;
+    }
+    function envDetail(k, d) {   // mesmas regras do envelope (totals): transações reais do mês em análise, as duas contas
+      const ts = realTxsIn(d.cur).filter(t => t.cat === k);
+      if (!ts.length) return '<p class="env-note">Nenhuma transação neste mês.</p>';
+      const g = new Map();
+      for (const t of ts) { const n = cleanDesc(t.desc) || t.desc, key = n.toLowerCase(); const e = g.get(key) || { name: n, items: [], net: 0 }; e.items.push(t); e.net = r2(e.net - t.amount); g.set(key, e); }
+      const units = [...g.values()].map(e => (e.items.sort((a, b) => a.amount - b.amount), e)).sort((a, b) => b.net - a.net);
+      const all = allEnv.has(k), shown = all ? units : units.slice(0, ENV_LIMIT);
+      const html = shown.map(e => {
+        if (e.items.length === 1) return envLine(e.items[0]);
+        const gk = k + '|' + e.name.toLowerCase(), o = openGrp.has(gk), gid = 'env-grp-' + k + '-' + units.indexOf(e);
+        return `<li><button type="button" class="env-grp" data-grp="${esc(gk)}" aria-expanded="${o}" aria-controls="${gid}"><i class="fa-solid fa-chevron-right env-chev" aria-hidden="true" style="${o ? 'transform:rotate(90deg)' : ''}"></i><span class="env-n" title="${esc(e.name)}">${esc(e.name)} · ${e.items.length} compras</span><span class="env-v font-num text-rose-400">${esc(fmt(e.net))}</span></button>
+          <ul id="${gid}" class="env-list env-inner" ${o ? '' : 'hidden'}>${o ? e.items.map(envLine).join('') : ''}</ul></li>`;
+      }).join('');
+      const more = units.length > ENV_LIMIT ? `<button type="button" class="env-more" data-more="${k}" aria-expanded="${all}">${all ? 'Ver menos' : `Ver todas (${units.length})`}</button>` : '';
+      return `<ul class="env-list">${html}</ul>${more}<div class="env-total"><span>Total do envelope</span><span class="font-num">${esc(fmt(d.byCat[k]))}</span></div>`;
+    }
+
+    function render() {
+      const d = derive();
+      $('demo-banner').classList.toggle('hidden', !state.demo);
+      $('demo-banner').classList.toggle('flex', state.demo);
+      $('month-label').textContent = monthLabel(d.cur);
+
+      const empty = !state.demo && state.txs.length === 0;
+      $('welcome').classList.toggle('hidden', !empty);
+      ['chart-sec', 'env-sec'].forEach(id => $(id).classList.toggle('hidden', empty));
+
+      // Livre para gastar = saldo total (d.nowTotal: corrente + poupança, o mesmo do 'Você tem agora') menos assinaturas ainda por vencer.
+      // Parcelas (#parc) ficam de fora de propósito: o painel só mostra parcelas JÁ cobradas, não há previsão confiável das futuras.
+      const sw = $('safe-warn');
+      if (d.nowTotal !== null) {
+        const due = d.subs.filter(x => !x.paid), free = r2(d.nowTotal - d.subsDue);
+        const hasC = d.accts.checkingBal !== null, hasS = d.accts.savingsBal !== null;
+        const bal = hasC && hasS ? `Corrente ${fmt(d.accts.checkingBal)} + Poupança ${fmt(d.accts.savingsBal)} = ${fmt(d.nowTotal)}.`
+          : `${hasC ? 'Corrente' : 'Poupança'} ${fmt(d.nowTotal)} (falta importar ${hasC ? 'a poupança' : 'a conta corrente'}).`;
+        const names = due.slice(0, 3).map(x => `${subName(x.name)} ${fmt(x.amount)}`).join(', ') + (due.length > 3 ? ` e mais ${due.length - 3}` : '');
+        $('safe').textContent = fmt(free);
+        $('safe').className = 'font-num font-extrabold text-3xl my-1 break-words ' + (free < 0 ? 'text-amber-300' : 'text-white');
+        $('safe-note').textContent = bal + (due.length ? ` Menos ${fmt(d.subsDue)} de assinaturas que ainda vão ser cobradas este mês (${names}).` : ' Nenhuma assinatura por vencer este mês.');
+        sw.classList.toggle('hidden', !(free < 0));
+      } else {
+        $('safe').textContent = '—';
+        $('safe').className = 'font-num font-extrabold text-white text-3xl my-1 break-words';
+        $('safe-note').textContent = 'Importe o extrato da conta corrente para ver o saldo. O CSV do cartão não traz saldo.';
+        sw.classList.add('hidden');
+      }
+
+      const net = r2(d.income - d.spent);
+      $('net').textContent = (net >= 0 ? '+' : '-') + ' ' + fmt(Math.abs(net));
+      $('net').className = 'text-2xl font-black font-num mt-3 ' + (net >= 0 ? 'text-emerald-400' : 'text-rose-400');
+      $('net-sub').textContent = `Entrou ${fmt(d.income)} · saiu ${fmt(d.spent)}`;
+
+      if (d.income > 0) {
+        const rate = Math.round(net / d.income * 1000) / 10 + 0;
+        $('rate').textContent = rate.toFixed(1).replace('.', ',') + '%';
+        $('rate').className = 'text-2xl font-black font-num mt-3 ' + rateColor(rate);
+        $('rate-sub').textContent = rate >= 40 ? 'Meta de 40% atingida' : 'Abaixo da meta de 40%';
+        $('rate-sub').className = 'text-xs mt-2 font-bold ' + (rate >= 40 ? 'text-teal-300' : 'text-amber-300');
+      } else {
+        $('rate').textContent = '—'; $('rate').className = 'text-2xl font-black font-num mt-3 text-slate-400';
+        $('rate-sub').textContent = 'Sem receita neste mês'; $('rate-sub').className = 'text-xs mt-2 font-bold text-slate-400';
+      }
+
+
+      $('subs-total').textContent = d.subs.length ? fmt(r2(d.subs.reduce((a, s) => a + s.amount, 0))) + '/mês' : '';
+      $('subs-note').textContent = state.demo ? 'Exemplos de demonstração' : 'Marcas conhecidas em 2 meses; demais em 3 meses ou mais';
+      $('subs').innerHTML = d.subs.length ? d.subs.map(s => `
+        <div class="sub-row p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex justify-between items-center gap-3">
+          <div class="min-w-0 flex-1"><p class="sub-name text-sm font-bold text-white truncate" title="${esc(s.name)}" aria-label="${esc(s.name)}">${esc(subName(s.name))}</p>
+          <p class="text-xs text-slate-400 truncate">${s.note ? esc(s.note) : (s.paid ? 'Já paga neste mês' : 'Ainda não cobrada neste mês') + (s.next ? ' · próx. ~' + s.next : '')}</p></div>
+          <p class="sub-price text-sm font-bold text-white font-num shrink-0 whitespace-nowrap text-right">${fmt(s.amount)}</p>
+        </div>`).join('') : '<p class="text-sm text-slate-400">Nenhuma assinatura detectada ainda.</p>';
+
+      let ok = 0;
+      const envKeys = EXP.filter(k => CORE.includes(k) || d.byCat[k] > 0 || state.caps[k] > 0);
+      $('envelopes').innerHTML = envKeys.map(k => {
+        const spent = d.byCat[k], cap = state.caps[k] || 0;
+        const pct = cap ? Math.min(100, spent / cap * 100) : 0;
+        const over = cap && spent > cap, warn = cap && pct >= 90;
+        if (!over) ok++;
+        let flag = '';
+        if (over) flag = ' · estourou';
+        else if (warn) flag = ' · quase no teto';
+        const open = openEnv.has(k), pid = 'env-panel-' + k;
+        const share = d.spent > 0 ? Math.round(spent / d.spent * 100) : 0;
+        const rev = k === 'outros' && spent > 0 ? ` <span class="env-rev">Revisar · ${share}% dos gastos do mês</span>` : '';
+        return `<div class="space-y-2" data-envcard="${k}" style="min-width:0">
+          <button type="button" class="env-btn" data-env="${k}" aria-expanded="${open}" aria-controls="${pid}">
+            <span class="env-name text-sm text-slate-100">${CATS[k].replace(/^(\S+)(\s+)/, '<span class="cat-emoji">$1</span>$2')}${flag}${rev}</span>
+            <span class="${warn ? 'text-rose-400' : 'text-teal-300'} font-num text-xs whitespace-nowrap env-val">${fmtShort(spent)} / ${cap ? fmtShort(cap) : 'sem teto'}</span>
+            <i class="fa-solid fa-chevron-right env-chev" aria-hidden="true"></i>
+          </button>
+          <div class="led-bar-track" role="progressbar" aria-label="${esc(CATS[k])}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-valuetext="${esc(fmtShort(spent))} de ${cap ? esc(fmtShort(cap)) : 'sem teto'}"><div class="led-bar-fill ${warn ? 'warning' : ''}" style="width:${pct}%"></div></div>
+          ${k === 'outros' ? `<p class="env-note" data-env-note>${OUTROS_NOTE}</p>` : ''}
+          <div id="${pid}" class="env-panel" role="region" aria-label="Transações de ${esc(catName(k))}" ${open ? '' : 'hidden'}>${open ? envDetail(k, d) : ''}</div>
+        </div>`;
+      }).join('');
+      const st = $('env-status');
+      st.className = 'text-sm font-bold ' + (ok === envKeys.length ? 'text-emerald-400' : 'text-rose-400');
+      st.textContent = `${ok} de ${envKeys.length} categorias dentro do limite`;
+
+      const recent = [...state.txs].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 8);
+      $('btn-undo-import').classList.toggle('hidden', !state.undo);
+      $('history-empty').style.display = recent.length ? 'none' : 'block';
+      $('history').innerHTML = recent.map(t => `
+        <li class="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+          <div class="min-w-0"><p class="text-slate-100 truncate" title="${esc(t.desc)}" data-orig="${esc(t.desc)}">${esc(cleanDesc(t.desc))}</p><p class="text-xs text-slate-400">${t.date.split('-').reverse().join('/')}${t.src === 'boa' ? ' · BofA' : ''} · ${ACCT[acctOf(t)]}${t.cat === 'transfer' ? ' · <span title="Dinheiro entre as suas contas: não entra em renda, gasto nem gráficos">não conta como renda nem gasto</span>' : ''}</p></div>
+          <div class="flex items-center gap-3 shrink-0">
+            <select data-cat="${t.id}" class="field !py-1 !px-2 !w-auto text-xs" style="max-width:8.5rem;text-overflow:ellipsis" aria-label="Categoria de ${esc(t.desc)}">
+              ${Object.entries(ALL_CATS).map(([k, l]) => `<option value="${k}" ${k === t.cat ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            <span class="font-num font-bold whitespace-nowrap ${t.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.amount >= 0 ? '+' : '-'} ${fmt(Math.abs(t.amount))}</span>
+            <button data-del="${t.id}" class="text-slate-400 hover:text-rose-400" aria-label="Apagar ${esc(t.desc)}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+          </div>
+        </li>`).join('');
+
+      const nt = $('now-total');
+      nt.textContent = d.nowTotal === null ? '—' : fmt(d.nowTotal);
+      nt.className = 'font-num font-extrabold leading-none tracking-tight text-[clamp(2.5rem,9vw,5.5rem)] my-3 break-words ' + (d.nowTotal === null ? 'text-slate-400' : d.nowTotal >= 0 ? 'text-emerald-400' : 'text-rose-400');
+      const hasC = d.accts.checkingBal !== null, hasS = d.accts.savingsBal !== null;
+      $('now-title').textContent = hasC && hasS ? 'Você tem agora, somando as duas contas' : hasC ? 'Conta corrente' : hasS ? 'Poupança' : 'Você tem agora';
+      $('now-sub').textContent = !hasC && !hasS ? 'Importe o extrato da conta corrente e da poupança para ver quanto você tem.'
+        : hasC && hasS ? `Conta corrente ${fmt(d.accts.checkingBal)} · Poupança ${fmt(d.accts.savingsBal)}`
+        : `Só ${hasC ? 'a conta corrente' : 'a poupança'} por enquanto: importe ${hasC ? 'a poupança' : 'a conta corrente'} para somar as duas.`;
+
+      $('month-select').innerHTML = d.months.slice().reverse().map(m => `<option value="${m}" ${m === d.cur ? 'selected' : ''}>${esc(monthLabel(m))}${m === d.latest ? ' (mais recente)' : ''}</option>`).join('') || `<option>${esc(monthLabel(d.cur))}</option>`;
+      $('month-table').querySelector('tbody').innerHTML = d.monthRows.length ? d.monthRows.map(r => {
+        const money = v => v === null ? '—' : fmt(v);
+        const sel = r.m === d.cur;
+        return `<tr data-m="${r.m}" class="border-t border-slate-800 ${sel ? 'is-sel' : ''}">
+          <th scope="row" class="py-2 pr-3 font-semibold"><button data-month="${r.m}" ${sel ? 'aria-current="true"' : ''} class="text-left text-slate-100 hover:underline">${esc(monthLabel(r.m))}</button></th>
+          <td data-col="in" class="py-2 pr-3 font-num">${money(r.inc)}</td>
+          <td data-col="out" class="py-2 pr-3 font-num">${money(r.out)}</td>
+          <td data-col="net" class="py-2 pr-3 font-num font-bold ${r.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${r.net >= 0 ? '+' : '-'} ${fmt(Math.abs(r.net))}</td>
+          <td data-col="rate" class="py-2 pr-3 font-num">${r.rate === null ? '—' : r.rate.toFixed(1).replace('.', ',') + '%'}</td>
+          <td data-col="chk" class="py-2 pr-3 font-num">${money(r.chk)}</td>
+          <td data-col="sav" class="py-2 pr-3 font-num">${money(r.sav)}</td>
+          <td data-col="total" class="py-2 font-num font-bold ${r.total === null ? '' : r.total >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${money(r.total)}</td>
+        </tr>`; }).join('') : '<tr><td colspan="8" class="py-3 text-slate-400">Sem lançamentos ainda.</td></tr>';
+
+      const A = d.accts, none = 'Importe o extrato', isNow = d.cur === d.latest, when = isNow ? 'este mês' : 'em ' + monthLabel(d.cur);
+      $('net-title').textContent = isNow ? 'Resultado do mês' : 'Resultado de ' + monthLabel(d.cur);
+      $('acct-checking-bal').textContent = A.checkingBal === null ? '—' : fmt(A.checkingBal);
+      $('acct-checking-sub').textContent = A.checkingBal === null ? none : `Saiu da conta ${when}: ${fmt(A.checkingOut)} (inclui fatura do cartão e transferências)`;
+      $('acct-savings-bal').textContent = A.savingsBal === null ? '—' : fmt(A.savingsBal);
+      $('acct-savings-sub').textContent = A.savingsBal === null ? none : `${isNow ? 'Neste mês' : 'Em ' + monthLabel(d.cur)}: entrou ${fmt(A.savingsIn)} · saiu ${fmt(A.savingsOut)}`;
+      $('acct-total').textContent = (A.checkingBal !== null || A.savingsBal !== null) ? 'Total nas contas: ' + fmt(r2((A.checkingBal || 0) + (A.savingsBal || 0))) : '';
+
+      renderAcctPanel(d);
+      updateChart(d);
+      renderZelle(d);
+      // ---- RESUMO ----
+      renderResumo(d);
+      // ---- /RESUMO ----
+      renderExplain(d, empty);
+      renderParcelas(d, empty);
+    }
+
+    let acctTab = 'all', acctMonth = null;   // aba escolhida e mês aberto dentro dela
+    function renderAcctPanel(d) {
+      document.querySelectorAll('#acct-tabs [data-tab]').forEach(b => { const on = b.dataset.tab === acctTab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+      const box = $('acct-panel'); box.setAttribute('aria-labelledby', 'tab-' + acctTab);
+      if (acctTab === 'all') { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const a = acctTab, txs = state.txs.filter(t => acctOf(t) === a);
+      box.classList.remove('hidden');
+      if (!txs.length) { box.innerHTML = `<p class="text-sm text-slate-300">Ainda não há lançamentos em ${ACCT[a].toLowerCase()}. Importe o extrato e escolha esta conta.</p>`; return; }
+      const first = txs.reduce((m, t) => !m || monthOf(t) < m ? monthOf(t) : m, '');
+      const rowsM = d.monthRows.filter(r => r.m >= first);
+      const sel = rowsM.some(r => r.m === acctMonth) ? acctMonth : rowsM[0].m;
+      const inM = m => txs.filter(t => monthOf(t) === m);
+      const bal = a === 'checking' ? d.accts.checkingBal : a === 'savings' ? d.accts.savingsBal : null;
+      const balOf = r => a === 'checking' ? r.chk : a === 'savings' ? r.sav : null;
+      const money = v => v === null ? '—' : fmt(v);
+      const body = rowsM.map(r => {
+        const m = inM(r.m), inn = sum(m.filter(t => t.amount > 0)), out = -sum(m.filter(t => t.amount < 0)), on = r.m === sel;
+        return `<tr class="${on ? 'is-sel' : ''} border-t border-white/10"><th scope="row" class="py-2 pr-3 font-semibold text-left"><button data-amonth="${esc(r.m)}" ${on ? 'aria-current="true"' : ''} class="capitalize hover:text-teal-300">${esc(monthLabel(r.m))}</button></th>
+          <td class="py-2 px-3 text-right font-num text-emerald-300">${money(r2(inn))}</td><td class="py-2 px-3 text-right font-num text-rose-300">${money(r2(out))}</td>
+          ${a === 'card' ? '' : `<td class="py-2 pl-3 text-right font-num font-bold text-white">${money(balOf(r))}</td>`}</tr>`;
+      }).join('');
+      const list = inM(sel).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id).slice(0, 300).map(t =>
+        `<li class="flex justify-between gap-3 py-2 border-t border-white/10 text-sm"><span class="min-w-0"><span class="text-slate-400 font-num">${esc(t.date.slice(8) + '/' + t.date.slice(5, 7))}</span> <span class="text-slate-100">${esc(t.desc)}</span></span>
+         <span class="font-num whitespace-nowrap ${t.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}">${fmt(t.amount)}</span></li>`).join('');
+      box.innerHTML = `<p class="text-xs text-slate-400 font-semibold">${a === 'card' ? 'Cartão de crédito: sem saldo próprio, só compras e pagamentos' : 'Saldo agora em ' + esc(ACCT[a].toLowerCase())}</p>
+        ${a === 'card' ? '' : `<p class="text-4xl font-extrabold font-num text-white mt-1">${money(bal)}</p>`}
+        <div class="overflow-x-auto mt-4"><table class="w-full text-sm min-w-[420px]" aria-label="Mês a mês em ${esc(ACCT[a].toLowerCase())}">
+          <thead><tr class="text-slate-300 text-xs"><th scope="col" class="pb-2 pr-3 text-left">Mês</th><th scope="col" class="pb-2 px-3 text-right">Entrou</th><th scope="col" class="pb-2 px-3 text-right">Saiu</th>${a === 'card' ? '' : '<th scope="col" class="pb-2 pl-3 text-right">Saldo no fim do mês</th>'}</tr></thead>
+          <tbody>${body}</tbody></table></div>
+        ${a === 'card' ? '' : conferencia(a, txs, bal)}
+        <h3 class="text-sm font-semibold text-slate-300 mt-5 capitalize">Lançamentos de ${esc(monthLabel(sel))}</h3>
+        <ul class="mt-1">${list || '<li class="text-sm text-slate-400 py-2">Sem lançamentos neste mês.</li>'}</ul>`;
+    }
+    function conferencia(a, txs, bal) {   // mostra de onde vem o saldo, para comparar com o banco
+      const L = a === 'savings' ? state.sav : state, bank = txs.filter(t => t.src === 'boa'), manual = txs.filter(t => t.src === 'manual');
+      const inn = r2(sum(bank.filter(t => t.amount > 0))), out = r2(-sum(bank.filter(t => t.amount < 0)));
+      const dates = bank.map(t => t.date).sort(), seen = {};
+      for (const t of bank) { const k = `${t.date}|${t.desc}|${t.amount}`; (seen[k] = seen[k] || []).push(t); }
+      const dups = Object.values(seen).filter(g => g.length > 1);
+      const row = (k, v, note) => `<tr class="border-t border-white/10"><th scope="row" class="py-1.5 pr-3 text-left font-normal text-slate-300">${k}</th><td class="py-1.5 text-right font-num text-white whitespace-nowrap">${v}</td><td class="py-1.5 pl-3 text-xs text-slate-400">${note || ''}</td></tr>`;
+      const stmt = L.stmtEnd === undefined || L.stmtEnd === null ? null : L.stmtEnd;
+      const after = stmt === null ? null : r2(bal - stmt);
+      const verdict = L.fixed ? 'Saldo ajustado por você em "Corrigir saldo".'
+        : stmt === null ? 'O arquivo importado não trouxe saldo final do banco.'
+        : after === 0 ? 'Bate com o saldo final do extrato.'
+        : `Diferença de ${fmt(after)} em relação ao extrato (lançamentos feitos depois dele ou manuais).`;
+      return `<div class="mt-5 rounded-xl border border-white/10 p-4"><h3 class="text-sm font-semibold text-white">Conferência do saldo</h3>
+        <table class="w-full text-sm mt-2"><tbody>
+          ${row('Saldo mostrado', fmt(bal), verdict)}
+          ${stmt === null ? '' : row('Saldo final do extrato do banco', fmt(stmt), 'em ' + esc(L.stmtDate))}
+          ${row('Saldo antes do 1º lançamento', fmt(r2(L.base)), 'calculado: saldo final menos o que foi importado')}
+          ${row('Entradas importadas', fmt(inn), bank.filter(t => t.amount > 0).length + ' lançamentos')}
+          ${row('Saídas importadas', fmt(out), bank.filter(t => t.amount < 0).length + ' lançamentos')}
+          ${row('Período importado', dates.length ? esc(dates[0].slice(8) + '/' + dates[0].slice(5, 7) + '/' + dates[0].slice(0, 4)) + ' a ' + esc(dates[dates.length - 1].slice(8) + '/' + dates[dates.length - 1].slice(5, 7) + '/' + dates[dates.length - 1].slice(0, 4)) : '—', '')}
+          ${manual.length ? row('Lançamentos manuais', String(manual.length), 'somam ' + fmt(r2(sum(manual))) + ' ao saldo') : ''}
+        </tbody></table>
+        ${dups.length ? `<p class="text-xs text-amber-200 mt-3">${dups.length} grupo(s) de lançamentos idênticos no mesmo dia (podem ser reais ou arquivo repetido):</p><ul class="text-xs text-slate-300 mt-1">${dups.slice(0, 8).map(g => `<li>${esc(g[0].date.slice(8) + '/' + g[0].date.slice(5, 7))} ${esc(g[0].desc)} ${fmt(g[0].amount)} ×${g.length}</li>`).join('')}</ul>` : ''}
+      </div>`;
+    }
+    $('parc-tabs').addEventListener('click', e => { const b = e.target.closest('[data-pwin]'); if (!b) return; parcWin = +b.dataset.pwin; render(); });
+    $('xp-tabs').addEventListener('click', e => { const b = e.target.closest('[data-xtab]'); if (!b) return; acctTab = b.dataset.xtab; acctMonth = null; render(); });
+    $('acct-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; acctTab = b.dataset.tab; acctMonth = null; render(); });
+    $('acct-tabs').addEventListener('keydown', e => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(e.key)) return;
+      const tabs = [...document.querySelectorAll('#acct-tabs [data-tab]')];
+      let i = tabs.indexOf(document.activeElement); if (i < 0) i = tabs.findIndex(b => b.dataset.tab === acctTab);
+      i = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      e.preventDefault(); acctTab = tabs[i].dataset.tab; acctMonth = null; render(); tabs[i].focus();
+    });
+    $('acct-panel').addEventListener('click', e => { const b = e.target.closest('[data-amonth]'); if (!b) return; acctMonth = b.dataset.amonth; render(); });
+
+    function updateChart(d) {
+      lastChartMonths = d.chartMonths;
+      renderChartTable(d.chartMonths);
+      if (!chart) return;
+      chart.data.labels = d.chartMonths.map(c => monthDate(c.m).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''));
+      chart.data.datasets[0].data = d.chartMonths.map(c => c.inc);
+      chart.data.datasets[1].data = d.chartMonths.map(c => c.out);
+      chart.update();
+    }
+
+    function renderChartTable(cm) {
+      $('chart-table').innerHTML = cm.length ? `<table class="w-full text-sm text-left"><thead><tr class="text-slate-300"><th class="py-1 pr-4">Mês</th><th class="py-1 pr-4">Receitas</th><th class="py-1">Gastos</th></tr></thead><tbody>${
+        cm.map(c => `<tr class="text-slate-200"><td class="py-1 pr-4">${esc(monthLabel(c.m))}</td><td class="py-1 pr-4 font-num">${fmt(c.inc)}</td><td class="py-1 font-num">${fmt(c.out)}</td></tr>`).join('')}</tbody></table>` : '<p class="text-sm text-slate-400">Sem dados ainda.</p>';
+      $('sexyChart').setAttribute('aria-label', `Receitas e gastos, últimos ${cm.length} meses`);
+    }
+
+    // ---------- ZELLE ENTRANDO ----------
+    const ZELLE_RE = /zelle payment from/i;
+    let zelleChart = null;
+    const zelleName = t => { const c = cleanDesc(t.desc); return c.split(' — ')[1] || 'pessoa não identificada'; };
+    const zelleAgo = (iso, today) => {
+      const [y, m, dd] = iso.split('-').map(Number), [ty, tm, td] = today.split('-').map(Number);
+      const n = Math.round((new Date(ty, tm - 1, td) - new Date(y, m - 1, dd)) / 864e5);
+      if (n <= 0) return 'hoje'; if (n === 1) return 'ontem';
+      if (n < 60) return `há ${n} dias`; return `há ${Math.floor(n / 30)} meses`;
+    };
+    const dmy = iso => iso.slice(8) + '/' + iso.slice(5, 7);
+    const zelleCount = n => n === 1 ? '1 pagamento' : n + ' pagamentos';
+    const isZelleIn = t => t.amount > 0 && t.cat !== 'transfer' && ZELLE_RE.test(t.desc || '') && !/online banking transfer/i.test(t.desc);
+    function byNewest(a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.id - a.id;
+    }
+    function renderZelle(d) {
+      d = d || derive();
+      const now = new Date(), today = isoDate(now);
+      const all = state.txs.filter(isZelleIn).sort(byNewest);
+      let last = 0; try { last = +localStorage.getItem('aura-sf-last') || 0; } catch (e) {}
+      const lastAt = new Date(last);
+      $('zelle-upd').textContent = last ? 'Atualizado às ' + pad(lastAt.getHours()) + ':' + pad(lastAt.getMinutes()) : '';
+      if (zelleChart) { zelleChart.destroy(); zelleChart = null; }
+      $('zelle-empty').classList.toggle('hidden', all.length > 0);
+      $('zelle-body').classList.toggle('hidden', !all.length);
+      if (!all.length) return;
+
+      const days = [...Array(30)].map((_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + i)));
+      const win = all.filter(t => t.date >= days[0] && t.date <= today);
+      const mon = all.filter(t => monthOf(t) === d.cur);
+      const winTotal = fmt(sv(win.map(t => t.amount)));
+      const perDay = days.map(k => sv(win.filter(t => t.date === k).map(t => t.amount)));
+      let acc = 0; const cum = perDay.map(v => (acc = r2(acc + v)));
+
+      $('zelle-mon-l').textContent = 'Em ' + monthLabel(d.cur);
+      $('zelle-mon').textContent = fmt(sv(mon.map(t => t.amount)));
+      $('zelle-mon-n').textContent = zelleCount(mon.length);
+      $('zelle-30').textContent = winTotal;
+      $('zelle-30-n').textContent = zelleCount(win.length);
+      const newest = all[0];
+      $('zelle-last').textContent = `Último recebido: ${zelleName(newest)}, ${fmt(newest.amount)}, ${zelleAgo(newest.date, today)}`;
+      $('zelle-list').innerHTML = all.slice(0, 5).map(t => `<li class="py-2 flex items-baseline justify-between gap-3 text-sm"><span class="min-w-0 break-words text-slate-200">${esc(zelleName(t))} <span class="text-xs text-slate-300">${esc(dmy(t.date))}</span></span><span class="font-num font-bold text-emerald-400 shrink-0">+ ${esc(fmt(t.amount))}</span></li>`).join('');
+      $('zelleChart').setAttribute('aria-label', `Zelle recebido por dia nos últimos 30 dias: ${winTotal} em ${win.length} pagamento(s). A lista abaixo traz os 5 mais recentes.`);
+
+      try {
+        const grid = { color: 'rgba(255,255,255,.06)' };
+        const moneyTicks = { color: '#94a3b8', callback: v => fmtShort(v), maxTicksLimit: 5 };
+        zelleChart = new Chart($('zelleChart').getContext('2d'), {
+          data: { labels: days.map(dmy), datasets: [
+            { type: 'bar', label: 'Recebido no dia', data: perDay, backgroundColor: 'rgba(31,176,159,.55)', borderColor: '#1fb09f', borderWidth: 1, yAxisID: 'y', order: 2 },
+            { type: 'line', label: 'Acumulado', data: cum, borderColor: '#9b8afb', backgroundColor: 'transparent', borderDash: [6, 4], borderWidth: 2, tension: 0, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y1', order: 1 }
+          ] },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: reduceMotion ? false : undefined, interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { align: 'start', labels: { padding: 14, color: '#cbd5e1', usePointStyle: true, font: { family: 'Plus Jakarta Sans', weight: '600' } } },
+              tooltip: { backgroundColor: '#0a1428', borderColor: 'rgba(255,255,255,.2)', borderWidth: 1, padding: 12, callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+            scales: { x: { grid, ticks: { color: '#94a3b8', maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } },
+              y: { beginAtZero: true, min: 0, grid, ticks: { ...moneyTicks } },
+              y1: { position: 'right', beginAtZero: true, min: 0, grid: { drawOnChartArea: false }, ticks: { ...moneyTicks } } }
+          }
+        });
+      } catch (e) { zelleChart = null; }
+    }
+
+    // ---- RESUMO ----
+    const sv = a => sum(a.map(amount => ({ amount })));   // soma de valores soltos, mesmo arredondamento do resto do app
+    const signed = v => (v >= 0 ? '+' : '-') + ' ' + fmt(Math.abs(v));
+    const atipico = (xs, v) => {   // média + 2 desvios; só com 3+ meses de histórico
+      if (xs.length < 3) return null;
+      const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
+      return v > m + 2 * sd ? { mean: r2(m) } : null;
+    };
+    function resumo(d) {
+      const i = d.months.indexOf(d.cur), p = i > 0 ? d.months[i - 1] : null;
+      const T = totals(realTxsIn(d.cur)), P = p ? totals(realTxsIn(p)) : null;
+      const rows = P ? EXP.filter(k => CORE.includes(k) || T.byCat[k] > 0 || P.byCat[k] > 0).map(k => { const c = r2(T.byCat[k] - P.byCat[k]); return { k, cur: T.byCat[k], prev: P.byCat[k], diff: c, pct: P.byCat[k] > 0 ? Math.round(c / P.byCat[k] * 100) : null }; }) : [];
+      const total = P ? { cur: T.spent, prev: P.spent, diff: r2(T.spent - P.spent), pct: P.spent > 0 ? Math.round((T.spent - P.spent) / P.spent * 100) : null } : null;
+      const gastos = realTxsIn(d.cur).filter(t => t.amount < 0 && EXP.includes(t.cat));
+      const big = gastos.reduce((m, t) => !m || t.amount < m.amount ? t : m, null);
+      const up = rows.filter(r => r.diff > 0).sort((a, b) => b.diff - a.diff)[0] || null;
+      const hist = d.months.slice(Math.max(0, i - 6), Math.max(0, i));
+      const histT = hist.map(m => totals(realTxsIn(m)).byCat);
+      const odd = hist.length >= 3 ? EXP.map(k => { const a = atipico(histT.map(h => h[k]), T.byCat[k]); return a && { k, cur: T.byCat[k], mean: a.mean }; }).filter(Boolean) : [];
+      const y = d.cur.slice(0, 4), yr = d.monthRows.filter(r => r.m.startsWith(y)).reverse();
+      let year = { y, empty: !yr.length };
+      if (yr.length) {
+        const inc = sv(yr.map(r => r.inc)), out = sv(yr.map(r => r.out));
+        const caro = yr.reduce((m, r) => !m || r.out > m.out ? r : m, null);
+        year = { y, empty: false, inc, out, net: r2(inc - out), caro: caro.out > 0 ? caro.m : null, caroOut: caro.out };
+      }
+      return { prev: p, rows, total, big, up, odd, histLen: hist.length, year };
+    }
+    function renderResumo(d) {
+      const R = resumo(d);
+      const pc = v => v === null ? '—' : (v >= 0 ? '+' : '-') + Math.abs(v) + '%';
+      const cell = 'py-1.5 px-3 text-right font-num';
+      const line = r => `<tr class="border-t border-white/10"><th scope="row" class="py-1.5 pr-3 text-left font-semibold">${r.name}</th><td data-col="cur" class="${cell}">${fmt(r.cur)}</td><td data-col="prev" class="${cell}">${fmt(r.prev)}</td><td data-col="diff" class="${cell} ${r.diff > 0 ? 'text-rose-300' : r.diff < 0 ? 'text-emerald-300' : ''}">${signed(r.diff)}</td><td data-col="pct" class="${cell}">${pc(r.pct)}</td></tr>`;
+      $('res-mom-title').textContent = R.prev ? `${monthLabel(d.cur)} x ${monthLabel(R.prev)}` : 'Mês escolhido x mês anterior';
+      $('res-mom').innerHTML = !R.prev ? '<p class="text-sm text-slate-400">Sem mês anterior para comparar.</p>'
+        : `<table class="w-full text-sm min-w-[520px]" aria-label="Gastos por categoria: mês escolhido x anterior"><thead><tr class="text-slate-300 text-xs"><th scope="col" class="pb-2 pr-3 text-left">Categoria</th><th scope="col" class="pb-2 px-3 text-right">${esc(monthLabel(d.cur))}</th><th scope="col" class="pb-2 px-3 text-right">${esc(monthLabel(R.prev))}</th><th scope="col" class="pb-2 px-3 text-right">Diferença</th><th scope="col" class="pb-2 px-3 text-right">%</th></tr></thead><tbody>${
+          R.rows.map(r => line({ ...r, name: esc(catName(r.k)) })).join('')}${line({ ...R.total, name: 'Total (saiu)' })}</tbody></table>`;
+      const hi = [];
+      hi.push(R.big ? `Maior gasto: ${esc(R.big.desc)} (${esc(catName(R.big.cat))}), ${fmt(-R.big.amount)}` : 'Maior gasto: nenhum gasto neste mês.');
+      hi.push(!R.prev ? 'Categoria que mais subiu: sem mês anterior para comparar.'
+        : R.up ? `Categoria que mais subiu: ${esc(catName(R.up.k))}, ${signed(R.up.diff)}${R.up.pct === null ? '' : ' (' + pc(R.up.pct) + ')'}` : 'Categoria que mais subiu: nenhuma subiu em relação ao mês anterior.');
+      hi.push(R.histLen < 3 ? 'Gasto atípico: precisa de pelo menos 3 meses anteriores.'
+        : R.odd.length ? R.odd.map(o => `Gasto atípico em ${esc(catName(o.k))}: ${fmt(o.cur)} (média anterior ${fmt(o.mean)})`).join('<br>') : 'Gasto atípico: nenhum neste mês.');
+      $('res-hi').innerHTML = hi.map(h => `<li>${h}</li>`).join('');
+      const Y = R.year;
+      $('res-year-title').textContent = 'Resumo de ' + Y.y;
+      $('res-year').innerHTML = Y.empty ? `<p class="text-slate-400">Sem lançamentos em ${esc(Y.y)}.</p>`
+        : `<p>Entrou <span data-y="inc" class="font-num font-bold text-emerald-300">${fmt(Y.inc)}</span> · saiu <span data-y="out" class="font-num font-bold text-rose-300">${fmt(Y.out)}</span> · resultado <span data-y="net" class="font-num font-bold ${Y.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${signed(Y.net)}</span></p>
+          <p class="mt-1">Mês mais caro: ${Y.caro ? `<span data-y="caro">${esc(monthLabel(Y.caro))}</span> (${fmt(Y.caroOut)})` : 'nenhum, sem gastos no ano.'}</p>`;
+      const box = $('acct-panel');   // botão de exportar dentro da aba da conta (a aba é redesenhada a cada render)
+      if (acctTab !== 'all' && !box.classList.contains('hidden') && box.querySelector('[data-amonth]'))
+        box.insertAdjacentHTML('afterbegin', '<div class="mb-3"><button id="btn-csv-acct" type="button" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-200 whitespace-nowrap"><i class="fa-solid fa-file-csv mr-2" aria-hidden="true"></i>Exportar CSV</button></div>');
+    }
+    function csvCell(v) {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') return isFinite(v) ? String(v) : '';
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // injeção de fórmula: vira texto
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    const csvText = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+    function baixarCsv(rows, nome) {
+      const blob = new Blob(['﻿' + csvText(rows)], { type: 'text/csv;charset=utf-8' });   // BOM: o Excel abre os acentos certos
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nome });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('CSV exportado');
+    }
+    const csvMeses = d => [['Mês', 'Entrou', 'Saiu', 'Resultado', 'Sobrou (%)', 'Corrente (fim)', 'Poupança (fim)', 'Total (fim)']]
+      .concat(d.monthRows.map(r => [r.m, r.inc, r.out, r.net, r.rate === null ? null : Math.round(r.rate * 10) / 10, r.chk, r.sav, r.total]));
+    const csvConta = (a, m) => [['Data', 'Descrição', 'Categoria', 'Valor']]
+      .concat(state.txs.filter(t => acctOf(t) === a && monthOf(t) === m).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)
+        .map(t => [t.date, t.desc, plain(ALL_CATS[t.cat]), t.amount]));
+    document.addEventListener('click', e => {
+      if (e.target.closest('#btn-csv-months')) baixarCsv(csvMeses(derive()), 'aura-mes-a-mes.csv');
+      else if (e.target.closest('#btn-csv-acct')) {
+        const sel = $('acct-panel').querySelector('[aria-current][data-amonth]');
+        if (sel) baixarCsv(csvConta(acctTab, sel.dataset.amonth), `aura-${acctTab}-${sel.dataset.amonth}.csv`);
+      }
+    });
+    if (location.hash === '#test') window.__resumo = { resumo, csvText, csvMeses, csvConta };
+    // ---- /RESUMO ----
+
+    // ---------- AÇÕES ----------
+    let toastTimer;
+    function toast(msg) {
+      const t = $('toast'); t.textContent = msg;
+      t.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('translate-y-24', 'opacity-0'), 3200);
+    }
+
+    function addTx(kind, amount, cat, desc, card, date) {
+      const t = { id: state.nextId++, date: date || isoDate(new Date()), desc: desc || (kind === 'in' ? 'Receita' : catName(cat)),
+                  amount: kind === 'in' ? r2(amount) : -r2(amount), cat: kind === 'in' ? 'receita' : cat, card: kind === 'out' && !!card, src: 'manual' };
+      state.txs.push(t); viewMonth = null; save(); render();
+      if (kind === 'out') {
+        const cap = state.caps[cat], spent = derive().byCat[cat];
+        if (cap && spent > cap) toast(`Teto de ${catName(cat)} estourado`);
+        else if (cap && spent / cap >= .9) toast(`${catName(cat)} passou de 90% do teto`);
+        else toast(`- ${fmt(r2(amount))} lançado`);
+      } else toast(`+ ${fmt(r2(amount))} lançado`);
+    }
+
+
+    $('history').addEventListener('click', e => {
+      const b = e.target.closest('[data-del]'); if (!b) return;
+      const t = state.txs.find(x => x.id === +b.dataset.del), a = t && acctOf(t);
+      if (t && t.src === 'boa' && (a === 'checking' || a === 'savings')) { const L = a === 'savings' ? state.sav : state; L.base = r2(L.base + t.amount); }   // o saldo do banco não muda por apagar uma linha
+      else if (t && t.src === 'manual' && (a === 'checking' || a === 'savings')) { const L = a === 'savings' ? state.sav : state; if (L.hasBalance && !L.fixed && L.stmtDate && t.date <= L.stmtDate) L.base = r2(L.base + t.amount); }   // manual já contido no saldo do extrato
+      state.txs = state.txs.filter(x => x.id !== +b.dataset.del); save(); render(); toast('Operação apagada');
+    });
+    $('history').addEventListener('change', e => {
+      const s = e.target.closest('[data-cat]'); if (!s) return;
+      const t = state.txs.find(x => x.id === +s.dataset.cat); if (!t) return;
+      setTxCat(t, s.value);
+      save(); render(); const ns = $('history').querySelector('[data-cat="' + t.id + '"]'); if (ns) ns.focus();
+    });
+    function setTxCat(t, v) {
+      t.cat = v; t.catMan = true;
+      const k = t.src !== 'manual' && norm(t.desc);   // aprende e aplica aos iguais não manuais
+      if (k) { state.learned[k] = v; state.txs.forEach(x => { if (x.src !== 'manual' && norm(x.desc) === k) x.cat = v; }); }
+    }
+    $('envelopes').addEventListener('change', e => {
+      const s = e.target.closest('[data-cat]'); if (!s) return;
+      const t = state.txs.find(x => x.id === +s.dataset.cat); if (!t) return;
+      const card = s.closest('[data-envcard]'), key = card && card.dataset.envcard;
+      setTxCat(t, s.value); save(); render();
+      const b = key && $('envelopes').querySelector('[data-env="' + key + '"]'); if (b) b.focus();
+    });
+    $('envelopes').addEventListener('click', e => {
+      const b = e.target.closest('[data-env],[data-grp],[data-more]'); if (!b) return;
+      const flip = (set, v) => set.has(v) ? set.delete(v) : set.add(v);
+      const attr = b.dataset.env ? 'env' : b.dataset.grp ? 'grp' : 'more', val = b.dataset[attr];
+      if (b.dataset.env) flip(openEnv, b.dataset.env); else if (b.dataset.grp) flip(openGrp, b.dataset.grp); else flip(allEnv, b.dataset.more);
+      render(); const nb = [...$('envelopes').querySelectorAll('[data-' + attr + ']')].find(x => x.dataset[attr] === val); if (nb) nb.focus();
+    });
+
+    function twoStep(btn, label, action) {
+      const orig = btn.textContent; let armed = false, timer;
+      btn.addEventListener('click', () => {
+        if (!armed) { armed = true; btn.textContent = label; timer = setTimeout(() => { armed = false; btn.textContent = orig; }, 4000); return; }
+        clearTimeout(timer); armed = false; btn.textContent = orig; action();
+      });
+      return () => { clearTimeout(timer); armed = false; btn.textContent = orig; };
+    }
+    twoStep($('btn-undo-import'), 'Desfazer mesmo?', undoImport);
+    twoStep($('btn-demo'), 'Apagar tudo e restaurar?', () => { state = seed(); viewMonth = null; save(); render(); toast('Demonstração restaurada'); });
+    const wipeAll = () => {
+      viewMonth = null; acctTab = 'all'; acctMonth = null;
+      state = emptyState(state.cur === 'BRL' ? 'USD' : state.cur, Object.fromEntries(CORE.map(k => [k, 0])));
+      save(); render(); toast('Tudo zerado. Importe os extratos.');
+    };
+    twoStep($('btn-wipe'), 'Apagar tudo mesmo?', wipeAll);
+    const resetZero = twoStep($('btn-zero'), 'Zerar tudo mesmo?', wipeAll);
+
+    // ---------- MENU ----------
+    const menuBtn = $('btn-menu'), menuPanel = $('menu-panel');
+    const menuItems = () => [...menuPanel.querySelectorAll('.menu-item')];
+    function setMenuOpen(open) {
+      menuPanel.hidden = !open;
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+    }
+    function closeMenu(focusBtn) {
+      if (menuPanel.hidden) return;
+      setMenuOpen(false); resetZero();
+      if (focusBtn) menuBtn.focus();
+    }
+    menuBtn.addEventListener('click', () => { if (menuPanel.hidden) setMenuOpen(true); else closeMenu(true); });
+    // captura: fecha antes do handler do item (o foco anterior da modal passa a ser o botão do menu)
+    menuPanel.addEventListener('click', e => { const it = e.target.closest('.menu-item'); if (it && it.id !== 'btn-zero') closeMenu(true); }, true);
+    // Zerar: só fecha quando a segunda toque confirmou (texto voltou ao original)
+    $('btn-zero').addEventListener('click', () => { if ($('btn-zero').textContent === 'Zerar tudo') closeMenu(true); });
+    document.addEventListener('pointerdown', e => { if (!menuPanel.hidden && !e.target.closest('.menu-wrap')) closeMenu(false); });
+    document.addEventListener('keydown', e => {
+      if (menuPanel.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); return; }
+      const its = menuItems(), i = its.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); its[(i + 1) % its.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); its[(i <= 0 ? its.length : i) - 1].focus(); }
+      else if (e.key === 'Tab' && i >= 0 && ((e.shiftKey && i === 0) || (!e.shiftKey && i === its.length - 1))) closeMenu(false);
+    });
+
+    // ---------- MODAL ----------
+    const modal = $('modal'); let lastFocus = null;
+    $('f-cat').innerHTML = EXP.map(k => `<option value="${k}">${CATS[k]}</option>`).join('');
+    function openModal(cat) {
+      lastFocus = document.activeElement;
+      if (cat) $('f-cat').value = cat;
+      if (!pick.classList.contains('hidden')) return;   // um modal por vez
+      modal.classList.remove('hidden'); modal.classList.add('flex'); syncInert(); $('f-amount').focus();
+    }
+    function closeModal() {
+      modal.classList.add('hidden'); modal.classList.remove('flex'); syncInert(); $('form').reset(); $('f-cat').disabled = false; $('f-card').disabled = false;
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    $('btn-new').onclick = () => openModal();
+    $('btn-close').onclick = closeModal;
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', e => {
+      if (modal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') return closeModal();
+      if (e.key === 'Tab') {
+        const f = [...modal.querySelectorAll('button, input:not(.sr-only), select')].filter(x => !x.disabled && x.offsetParent !== null);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    const selectedKind = () => document.querySelector('input[name=kind]:checked').value;
+    document.querySelectorAll('input[name=kind]').forEach(r => r.addEventListener('change', () => {
+      const out = selectedKind() === 'out';
+      $('f-cat').disabled = !out; $('f-card').disabled = !out;
+    }));
+    $('f-amount').addEventListener('invalid', () => {
+      const v = $('f-amount').validity;
+      $('f-amount').setCustomValidity(v.valueMissing ? 'Digite o valor da operação.' : v.badInput ? 'Digite apenas números, por exemplo 25,90.' : 'Digite um valor maior que zero.');
+    });
+    $('f-amount').addEventListener('input', () => $('f-amount').setCustomValidity(''));
+    $('form').addEventListener('submit', e => {
+      e.preventDefault();
+      const amount = parseFloat($('f-amount').value);
+      if (!(amount > 0)) return;
+      addTx(selectedKind(), amount, $('f-cat').value, $('f-desc').value.trim(), $('f-card').checked);
+      closeModal();
+    });
+
+    // ---------- IMPORTAÇÃO BANK OF AMERICA (CSV, 100% no navegador) ----------
+    function parseCSV(text) {
+      const rows = []; let row = [], cell = '', q = false;
+      text = text.replace(/^﻿/, '');
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+        else if (c === '"' && cell === '') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      rows.unclosed = q;   // aspa aberta até o fim: o resto do arquivo virou uma célula só
+      return rows;
+    }
+    const num = s => {
+      const t = String(s).trim(), paren = /\(.*\)/.test(t), c = t.replace(/[$,\s"()]/g, '');
+      if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t.replace(/[$\s"()+-]/g, ''))) return NaN;   // formato europeu 1.234,56: ambíguo, não adivinhar
+      if (!/^[+-]?\d+(\.\d+)?$/.test(c)) return NaN;
+      const v = Math.round((parseFloat(c) + Number.EPSILON) * 100) / 100;
+      return paren ? -Math.abs(v) : v;
+    };
+    const mdy = s => {
+      const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim()); if (!m) return null;
+      const mo = +m[1], d = +m[2], y = +m[3], dt = new Date(y, mo - 1, d);
+      if (y < 1990 || y > 2100 || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;   // 25/12/2024, 02/30/2024 etc. não são datas MM/DD
+      return `${y}-${pad(mo)}-${pad(d)}`;
+    };
+
+    function parseOFX(text) {
+      const dt = d => d && /^\d{8}/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '';
+      const dec = s => s.replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&apos;/gi, "'");
+      const tag = (b, k) => { const m = new RegExp('<' + k + '>([^<\\r\\n]*)', 'i').exec(b); return m ? m[1].trim() : undefined; };
+      const card = /<CREDITCARDMSGSRSV1|<CCSTMTRS/i.test(text), out = []; let skipped = 0;
+      for (const b of text.split(/<STMTTRN>/i).slice(1)) {
+        const date = dt(tag(b, 'DTPOSTED')), a = Number((tag(b, 'TRNAMT') || '').replace(',', '.'));
+        if (!date || !isFinite(a) || tag(b, 'TRNAMT') === '') { skipped++; continue; }
+        out.push({ date, desc: dec(((tag(b, 'NAME') || '') + ' ' + (tag(b, 'MEMO') || '')).replace(/\s+/g, ' ').trim()).slice(0, 200) || 'Sem descrição', amount: r2(a), card });
+      }
+      if (!out.length && !skipped) return null;
+      const lb = /<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i.exec(text), bal = lb ? Number(tag(lb[1], 'BALAMT')) : NaN;
+      const at = /<ACCTTYPE>\s*(\w+)/i.exec(text), savings = at && /^savings$/i.test(at[1]);
+      const hasBal = !card && lb && isFinite(bal) && dt(tag(lb[1], 'DTASOF'));
+      return { kind: card ? 'card' : 'bank', acct: card ? 'card' : savings ? 'savings' : (at ? 'checking' : undefined), txs: out, running: hasBal ? r2(bal) : null, runningDate: hasBal ? dt(tag(lb[1], 'DTASOF')) : '', skipped, check: null, summary: {} };
+    }
+
+    function parseBoA(text) {
+      if (/<OFX>|OFXHEADER/i.test(text)) return parseOFX(text);
+      const rows = parseCSV(text);
+      let kind = 'bank', hi = rows.findIndex(r => /^date$/i.test((r[0] || '').trim()) && /description/i.test(r[1] || ''));
+      if (hi < 0) { kind = 'card'; hi = rows.findIndex(r => /^posted date$/i.test((r[0] || '').trim())); }
+      if (hi < 0) return null;
+      const head = rows[hi].map(h => h.trim().toLowerCase());
+      const di = Math.max(head.indexOf('description'), head.indexOf('payee'));
+      const ai = head.indexOf('amount'), bi = head.findIndex(h => h.startsWith('running'));
+      if (di < 0 || ai < 0) return null;
+      const sum0 = {};   // bloco de resumo que o BofA põe acima da tabela
+      for (const r of rows.slice(0, hi)) {
+        const label = (r[0] || '').trim(), val = [...r].reverse().map(num).find(isFinite);
+        const d = /as of (\d{1,2}\/\d{1,2}\/\d{4})/i.exec(label);
+        if (/^beginning balance/i.test(label) && val !== undefined) sum0.begin = val;
+        else if (/^ending balance/i.test(label) && val !== undefined) { sum0.end = val; sum0.endDate = d ? mdy(d[1]) : ''; }
+        else if (/^total credits/i.test(label) && val !== undefined) sum0.credits = val;
+        else if (/^total debits/i.test(label) && val !== undefined) sum0.debits = val;
+      }
+      const out = [], bals = []; let skipped = rows.unclosed ? 1 : 0;
+      for (const r of rows.slice(hi + 1)) {
+        if (!r.some(c => c.trim())) continue;
+        const date = mdy(r[0]), amount = num(r[ai]);
+        if (!date || !isFinite(amount)) { if (!/beginning balance|ending balance|total/i.test(r.join(' ')) && (r.length >= 3 || mdy(r[0]))) skipped++; continue; }
+        const desc = (r[di] || '').replace(/\s+/g, ' ').trim().slice(0, 200) || 'Sem descrição';
+        out.push({ date, desc, amount: r2(amount), card: kind === 'card' });
+        if (bi >= 0) { const b = num(r[bi]); if (isFinite(b)) bals.push({ date, b }); }
+      }
+      const newestFirst = out.length > 1 && out[0].date > out[out.length - 1].date;
+      let running = null, runningDate = '';
+      for (const x of bals) if (x.date > runningDate || (!newestFirst && x.date === runningDate)) { running = x.b; runningDate = x.date; }
+      if (kind === 'bank' && sum0.end !== undefined) { running = sum0.end; runningDate = sum0.endDate || out.reduce((m, t) => t.date > m ? t.date : m, ''); }   // o saldo final do extrato manda
+      let check = null;   // confere se o arquivo fecha: saldo inicial + movimentos = saldo final
+      if (kind === 'bank' && sum0.begin !== undefined && sum0.end !== undefined) check = r2(sum0.begin + sum(out) - sum0.end);
+      return { kind, txs: out, running, runningDate, skipped, check, summary: sum0 };
+    }
+
+    function autoCaps() {
+      const months = [...new Set(state.txs.filter(isReal).map(monthOf))].sort();
+      const use = months.length > 1 ? months.slice(0, -1) : months;   // o último mês costuma estar incompleto
+      const mult = months.length > 1 ? 1.1 : 1.3;
+      const caps = {};
+      for (const k of EXP) {
+        const total = use.reduce((a, m) => a + totals(realTxsIn(m)).byCat[k], 0);
+        const c = Math.ceil(r2(total / Math.max(1, use.length) * mult) / 10) * 10;
+        if (CORE.includes(k)) caps[k] = Math.max(50, c);
+        else if (total > 0) caps[k] = Math.max(10, c);   // novas: teto só se houver gasto (o teto de Outros encolhe junto); sem gasto = sem teto (ausente)
+      }
+      return caps;
+    }
+
+    function importText(text, acct = 'checking') {
+      const res = parseBoA(text);
+      if (!res) { toast('Não reconheci esse arquivo. Use o CSV ou o QFX/OFX baixado do Bank of America.'); return; }
+      if (!res.txs.length) { toast(res.skipped ? `Reconheci o arquivo, mas nenhuma das ${res.skipped} linhas tinha data (MM/DD/AAAA) e valor legíveis.` : 'O arquivo não tem transações.'); return; }
+      if (res.kind === 'card') acct = 'card';
+      const txKey = t => `${t.date}|${t.desc}|${t.amount}`;
+      if (res.kind === 'bank') {   // o mesmo arquivo na conta errada duplicaria tudo: barrar antes
+        const other = acct === 'savings' ? 'checking' : 'savings';
+        const otherKeys = new Set(state.txs.filter(t => t.src === 'boa' && acctOf(t) === other).map(txKey));
+        const dup = res.txs.filter(t => otherKeys.has(txKey(t))).length;
+        if (otherKeys.size && dup / res.txs.length >= .8) { toast(`Esse arquivo já foi importado em ${ACCT[other]}. Escolha a outra conta ou desfaça a última importação.`); return; }
+      }
+      const prev = { demo: state.demo, base: state.base, hasBalance: state.hasBalance, balDate: state.balDate || '', sav: { ...state.sav }, caps: { ...state.caps }, cur: state.cur, goal: state.goal && { ...state.goal } };
+      if (state.demo) { const keep = state.learned; state = emptyState('USD', state.caps); state.learned = keep || {}; viewMonth = null; if (prev.goal) state.goal = { ...prev.goal }; }
+      const ledger = acct === 'savings' ? 'savings' : 'checking';       // o cartão não tem saldo próprio
+      const L = ledger === 'savings' ? state.sav : state;
+      let anchorDate = '';   // manuais com data <= data do saldo já estão nele: não podem distorcer a base
+      const ledgerBank = () => sum(state.txs.filter(t => acctOf(t) === ledger && (t.src !== 'manual' || (anchorDate && t.date <= anchorDate))));
+      const have = {}, inFile = {}, addedTxs = [], imp = (state.impSeq || 0) + 1;
+      for (const t of state.txs) if (t.src === 'boa') { const k = `${acctOf(t)}|${txKey(t)}`; have[k] = (have[k] || 0) + 1; }
+      for (const t of res.txs) {
+        const key = `${acct}|${txKey(t)}`;
+        inFile[key] = (inFile[key] || 0) + 1;
+        if (inFile[key] <= (have[key] || 0)) continue;   // compras idênticas no mesmo dia continuam valendo
+        const nt = { id: state.nextId++, ...t, cat: categorize2(t.desc, t.amount), src: 'boa', acct, imp };
+        state.txs.push(nt); addedTxs.push(nt);
+      }
+      if (res.kind === 'bank') pairTransfers(state.txs);
+      const added = addedTxs.length, extra = res.skipped ? ` · ${res.skipped} linhas ilegíveis ignoradas` : '';
+      if (!added) { toast('Nada novo: todas já estavam importadas' + extra); return; }
+      state.impSeq = imp; state.undo = { imp, prev };
+      state.cur = 'USD';
+      state.caps = autoCaps();
+      const newerBalance = res.kind === 'bank' && res.running !== null && (!L.balDate || res.runningDate >= L.balDate);
+      if (newerBalance) { anchorDate = res.runningDate; L.hasBalance = true; L.balDate = res.runningDate; L.base = r2(res.running - ledgerBank()); L.stmtEnd = res.running; L.stmtDate = res.runningDate; L.fixed = false; }
+      else if (L.hasBalance) L.base = r2(L.base - sum(addedTxs.filter(t => acctOf(t) === ledger && (!L.balDate || t.date <= L.balDate))));   // só o que o saldo conhecido já incluía
+      const saved = save(); render();
+      if (!saved) toast('Importei, mas não consegui salvar neste navegador (armazenamento cheio).');
+      else {
+        const conf = res.check === null ? (res.running === null && res.kind === 'bank' ? ' · ATENÇÃO: o arquivo não traz saldo; use "Corrigir saldo"' : '')
+          : res.check === 0 ? ' · conferido: o extrato fecha com o saldo do banco' : ` · ATENÇÃO: o extrato não fecha (diferença ${fmt(res.check)}); confira se o período está completo`;
+        toast(`${added} transações importadas em ${ACCT[acct]} (${res.txs.length - added} repetidas ignoradas)${extra}${conf}`);
+      }
+    }
+
+    function fixBalance(acct, raw) {   // faz o saldo exibido ser exatamente o que o banco mostra hoje
+      const v = num(raw);
+      if (!isFinite(v)) { toast('Digite o saldo como 1234.56'); return; }
+      if (state.demo) { toast('Importe um extrato antes de corrigir o saldo'); return; }
+      const L = acct === 'savings' ? state.sav : state;
+      L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct)));
+      L.hasBalance = true; L.balDate = isoDate(new Date()); L.fixed = true;
+      save(); render(); toast(`Saldo de ${ACCT[acct]} ajustado para ${fmt(v)}`);
+    }
+    document.addEventListener('submit', e => { const f = e.target.closest('[data-fix]'); if (!f) return; e.preventDefault(); fixBalance(f.dataset.fix, f.querySelector('input').value); });
+
+    function undoImport() {
+      const u = state.undo; if (!u) return;
+      if (u.prev.demo) { const keep = state.learned; state = seed(); state.learned = keep || {}; if (u.prev.goal) state.goal = u.prev.goal; }
+      else {
+        state.txs = state.txs.filter(t => t.imp !== u.imp);
+        const { demo, ...prev } = u.prev;   // base, hasBalance, balDate, sav, caps, cur
+        Object.assign(state, prev, { undo: null });
+      }
+      viewMonth = null; save(); render(); toast('Última importação desfeita');
+    }
+
+    $('month-select').addEventListener('change', e => { viewMonth = e.target.value; render(); });
+    $('month-table').addEventListener('click', e => {
+      const b = e.target.closest('[data-month]'); if (!b) return;
+      viewMonth = b.dataset.month; render();
+      const nb = $('month-table').querySelector(`[data-month="${viewMonth}"]`); if (nb) nb.focus();
+    });
+
+    // pergunta de qual conta é o CSV (corrente e poupança têm o mesmo formato)
+    const pick = $('pick-modal'); let pending = null, pickFocus = null;
+    const isOpen = el => !el.classList.contains('hidden');
+    const syncInert = () => { document.querySelector('main').inert = isOpen(modal) || isOpen(pick); };
+    pick.addEventListener('click', e => { if (e.target === pick) closePick(); });
+    function openPick(text) {
+      if (isOpen(modal)) closeModal();
+      pending = text; pickFocus = document.activeElement;
+      pick.classList.remove('hidden'); pick.classList.add('flex'); syncInert(); $('pick-checking').focus();
+    }
+    function closePick() {
+      pick.classList.add('hidden'); pick.classList.remove('flex'); syncInert(); pending = null;
+      if (pickFocus && pickFocus.focus) pickFocus.focus();
+    }
+    const choose = acct => () => { const t = pending; closePick(); if (t) importText(t, acct); };
+    $('pick-checking').onclick = choose('checking');
+    $('pick-savings').onclick = choose('savings');
+    $('pick-cancel').onclick = closePick;
+    document.addEventListener('keydown', e => {
+      if (!isOpen(pick)) return;
+      if (e.key === 'Escape') return closePick();
+      if (e.key === 'Tab') {
+        const f = [...pick.querySelectorAll('button')], first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+
+    $('btn-import').onclick = $('btn-import2').onclick = $('btn-import3').onclick = () => $('file').click();
+    $('file').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const text = await f.text(), res = parseBoA(text);
+        if (res && res.kind === 'bank' && res.txs.length && !res.acct) openPick(text); else importText(text, res && res.acct || 'checking');
+      } catch (err) { toast('Não consegui ler o arquivo.'); }
+    });
+
+    // ---- SAUDE ----
+    // Saúde financeira: reserva em meses, custo de vida, aumento de assinaturas, base-zero e meta com prazo.
+    // Tudo usa só os meses fechados (o mais recente fica de fora). Sem dados suficientes, devolve null/[] e a tela diz o que falta.
+    const ESS = ['moradia', 'alimentacao', 'transporte', 'gasolina'];
+    const closedMonths = (d, n) => d.months.slice(0, -1).slice(-n);
+    const monthAvg = (ms, f) => ms.reduce((a, m) => a + f(totals(realTxsIn(m))), 0) / ms.length;
+    const pct1 = v => v.toFixed(1).replace('.', ',');
+    const plural = (n, one, many) => n === 1 ? one : many;
+
+    function essentialAvg(d) {
+      const ms = closedMonths(d, 3);
+      return ms.length === 3 ? r2(monthAvg(ms, T => ESS.reduce((s, k) => s + T.byCat[k], 0))) : null;
+    }
+    function reserveMonths(d) {
+      const avg = essentialAvg(d);
+      if (avg === null || d.accts.savingsBal === null || avg <= 0) return null;
+      return Math.round(d.accts.savingsBal / avg * 10) / 10;
+    }
+    function reserveReading(m) { return m < 3 ? 'Reserva curta: menos de 3 meses de gastos essenciais.' : m <= 6 ? 'Reserva razoável: entre 3 e 6 meses de gastos essenciais.' : 'Reserva folgada: mais de 6 meses de gastos essenciais.'; }
+
+    function creep(d) {
+      const ms = d.months.slice(0, -1); if (ms.length < 6) return [];
+      const n = ms.slice(-3), o = ms.slice(-6, -3);
+      return EXP.map(k => ({ k, now: r2(monthAvg(n, T => T.byCat[k])), was: r2(monthAvg(o, T => T.byCat[k])) }))
+        .filter(x => x.was > 0 && x.now - x.was > 50 && x.now / x.was > 1.15)
+        .map(x => ({ ...x, delta: r2(x.now - x.was), pct: Math.round((x.now / x.was - 1) * 100) })).sort((a, b) => b.delta - a.delta);
+    }
+
+    function priceHikes() {
+      if (state.demo) return [];   // as assinaturas da demonstração são exemplos fixos
+      const g = Object.create(null), newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      for (const t of state.txs) {
+        if (t.amount >= 0 || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
+        const k = t.desc.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18); if (!k) continue;
+        (g[k] || (g[k] = [])).push(t);
+      }
+      return Object.values(g).filter(a => new Set(a.map(monthOf)).size >= 3).map(a => {
+        a.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id);
+        const last = a.at(-1), p = a.slice(0, -1).map(t => -t.amount).sort((x, y) => x - y);
+        return { name: last.desc, from: p[p.length >> 1], to: -last.amount, date: last.date };
+      }).filter(x => x.to > x.from * 1.05 && (Date.parse(newest) - Date.parse(x.date)) / 864e5 <= 45)
+        .map(x => ({ name: x.name, from: r2(x.from), to: r2(x.to), pct: Math.round((x.to / x.from - 1) * 100) })).sort((a, b) => b.pct - a.pct);
+    }
+
+    function incomeBase(d) {   // renda de referência: o menor dos 3 últimos meses fechados
+      const ms = closedMonths(d, 3); if (!ms.length) return null;
+      const v = Math.min(...ms.map(m => totals(realTxsIn(m)).income));
+      return v > 0 ? { income: v, months: ms.length } : null;
+    }
+    function unallocated(d) {
+      const b = incomeBase(d); if (!b) return null;
+      return r2(b.income - EXP.reduce((a, k) => a + (state.caps[k] || 0), 0));
+    }
+
+    const goalOk = g => !!g && typeof g.target === 'number' && isFinite(g.target) && g.target > 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(g.date);
+    function goalPlan(g, saved, avgNet, now = new Date()) {
+      const [y, m] = g.date.split('-').map(Number);
+      const left = Math.max(1, (y - now.getFullYear()) * 12 + m - 1 - now.getMonth()), need = Math.max(0, r2((g.target - saved) / left));
+      return { left, need, ok: avgNet >= need };
+    }
+    if (!goalOk(state.goal)) delete state.goal;
+
+    const miss = (n, what) => `Faltam ${n} ${plural(n, 'mês fechado', 'meses fechados')} de histórico para ${what}.`;
+    function renderSaude() {
+      const d = derive(), nClosed = Math.max(0, d.months.length - 1);
+      const set = (id, txt, cls) => { const e = $(id); e.textContent = txt; if (cls !== undefined) e.className = cls; };
+      const big = 'text-2xl font-black font-num mt-2 ';
+
+      // (1) reserva
+      const rm = reserveMonths(d), avg = essentialAvg(d);
+      if (rm !== null) {
+        set('saude-reserve-val', pct1(rm) + ' ' + plural(rm, 'mês', 'meses'), big + (rm < 3 ? 'text-rose-400' : rm <= 6 ? 'text-amber-300' : 'text-emerald-400'));
+        set('saude-reserve', `${reserveReading(rm)} Gasto essencial médio: ${fmt(avg)}/mês (moradia, alimentação e transporte, 3 últimos meses fechados).`);
+      } else {
+        set('saude-reserve-val', '—', big + 'text-slate-400');
+        const falta = [];
+        if (d.accts.savingsBal === null) falta.push('o saldo da poupança (importe o extrato da poupança ou use "Corrigir saldo")');
+        if (avg === null) falta.push(miss(3 - nClosed > 0 ? 3 - nClosed : 3, 'calcular o gasto essencial').replace(/\.$/, ''));
+        else if (avg <= 0) falta.push('gastos essenciais nos 3 últimos meses fechados');
+        set('saude-reserve', 'Para calcular, falta: ' + falta.join('; ') + '.');
+      }
+
+      // (4) base-zero
+      const ib = incomeBase(d), un = unallocated(d);
+      if (un === null) {
+        set('saude-zero-val', '—', big + 'text-slate-400');
+        set('saude-zero', nClosed < 1 ? 'Falta pelo menos 1 mês fechado com receita para comparar a renda com os tetos.' : 'Não há receita nos últimos meses fechados para comparar com os tetos.');
+      } else {
+        const base = `Renda de referência: ${fmt(ib.income)} (a menor dos últimos ${ib.months} ${plural(ib.months, 'mês fechado', 'meses fechados')}).`;
+        if (un > 0) { set('saude-zero-val', fmt(un), big + 'text-amber-300'); set('saude-zero', `${fmt(un)} da renda estão sem destino: destine à meta ou à reserva. ${base}`); }
+        else if (un < 0) { set('saude-zero-val', fmt(-un), big + 'text-rose-400'); set('saude-zero', `Os tetos somam ${fmt(-un)} acima da renda. Reduza algum envelope. ${base}`); }
+        else { set('saude-zero-val', fmt(0), big + 'text-emerald-400'); set('saude-zero', `Toda a renda tem destino. ${base}`); }
+      }
+
+      // (2) custo de vida
+      const cr = creep(d);
+      $('saude-creep').innerHTML = nClosed < 6 ? `<p>${esc(miss(6 - nClosed, 'comparar os últimos 3 meses com os 3 anteriores'))}</p>`
+        : cr.length ? cr.map(x => `<p><span class="font-bold text-white">${esc(catName(x.k))}</span>: média subiu de ${esc(fmt(x.was))} para ${esc(fmt(x.now))} por mês (+${x.pct}%).</p>`).join('')
+        : '<p>Nenhum envelope subiu mais de 15% (e mais de R$ 50 por mês) em relação aos 3 meses anteriores.</p>';
+
+      // (3) assinaturas
+      const hk = priceHikes();
+      $('saude-hikes').innerHTML = state.demo ? '<p>Importe seus extratos para acompanhar o preço das assinaturas.</p>'
+        : d.months.length < 3 ? `<p>${esc(miss(3 - d.months.length, 'detectar assinaturas'))}</p>`
+        : hk.length ? hk.map(x => `<p class="flex flex-wrap items-center gap-2 min-w-0"><span class="hike-name font-bold text-white truncate min-w-0 max-w-full" title="${esc(x.name)}" aria-label="${esc(x.name)}">${esc(subName(x.name))}</span> <span class="whitespace-nowrap shrink-0">${esc(fmt(x.from))} → ${esc(fmt(x.to))}</span> <span class="tag-holo whitespace-nowrap shrink-0 px-2 py-0.5 rounded-lg text-amber-200 font-bold">subiu ${x.pct}%</span></p>`).join('')
+        : '<p>Nenhuma assinatura detectada ficou mais cara.</p>';
+
+      // (5) meta
+      const g = state.goal, gp = $('goal-plan');
+      $('goal-clear').classList.toggle('hidden', !g);
+      for (const [id, v] of [['goal-target', g ? String(g.target) : ''], ['goal-date', g ? g.date : '']]) if (document.activeElement !== $(id)) $(id).value = v;
+      if (!g) gp.textContent = 'Defina quanto quer juntar e até quando: mostramos quanto guardar por mês.';
+      else if (d.accts.savingsBal === null) gp.textContent = 'Falta o saldo da poupança (importe o extrato da poupança ou use "Corrigir saldo") para calcular quanto guardar por mês.';
+      else if (d.accts.savingsBal >= g.target) gp.textContent = `Meta atingida: a poupança (${fmt(d.accts.savingsBal)}) já cobre ${fmt(g.target)}.`;
+      else {
+        const ms = closedMonths(d, 3), now = new Date(), late = g.date < `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+        const avgNet = ms.length ? r2(monthAvg(ms, T => T.income - T.spent)) : null, p = goalPlan(g, d.accts.savingsBal, avgNet === null ? 0 : avgNet, now);
+        const base = `${late ? 'Prazo vencido (' + monthLabel(g.date) + '): ' : ''}Guarde ${fmt(p.need)} por mês nos próximos ${p.left} ${plural(p.left, 'mês', 'meses')} para chegar a ${fmt(g.target)} em ${monthLabel(g.date)}.`;
+        gp.textContent = avgNet === null ? `${base} Falta 1 mês fechado para comparar com a sua sobra mensal.`
+          : p.ok ? `${base} Cabe no orçamento: sua sobra média é ${fmt(avgNet)} por mês.`
+          : `${base} Sua sobra média é ${fmt(avgNet)} por mês: faltam ${fmt(r2(p.need - Math.max(0, avgNet)))} por mês.`;
+      }
+    }
+    $('goal-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const target = num($('goal-target').value), date = $('goal-date').value;
+      if (!(target > 0)) { toast('Digite o valor da meta como 12000'); return; }
+      if (!goalOk({ target, date })) { toast('Escolha o mês limite da meta'); return; }
+      state.goal = { target, date }; save(); render(); toast('Meta salva');
+    });
+    $('goal-clear').addEventListener('click', () => { delete state.goal; save(); render(); toast('Meta removida'); });
+    { const baseRender = render; render = function () { baseRender(); renderSaude(); }; }
+    if (location.hash === '#test') window.__aura_saude = { reserveMonths, creep, priceHikes, unallocated, goalPlan, essentialAvg };
+    // ---- /SAUDE ----
+
+    // expõe só o necessário para testes automatizados
+
+    // ---- SIMPLEFIN ----
+    const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
+    const SF_EVERY = 7200e3, SF_OPEN = 1800e3, SF_DAY_MAX = 18, sfDayKey = 'aura-sf-day';
+    const sfBankKey = 'aura-sf-bal', sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
+    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0, sfNetPause = 0, sfFail = false;
+    const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+    const sfLoadMap = () => { try { return JSON.parse(lsGet(sfMapKey)) || {}; } catch (e) { return {}; } };
+    const sfSaveMap = m => lsSet(sfMapKey, JSON.stringify(m));
+    const sfLastTime = () => +lsGet(sfLastKey) || 0;
+    const sfDevOpen = on => { $('sf-dev').open = on; };
+    const sfSay = t => { $('sf-status').textContent = t; };
+    async function sfPost(path, body, auth, method = 'POST') {
+      const headers = { apikey: SF.key, 'Content-Type': 'application/json' };
+      if (auth) headers.Authorization = 'Bearer ' + sfSess;
+      const r = await fetch(`${SF.url}/${path}`, { method, headers, body: JSON.stringify(body) });
+      return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+    }
+    const sfAuth = (path, body) => sfPost('auth/v1/' + path, body, false);
+    const sfCall = body => sfPost('functions/v1/simplefin', body, true);
+    // guarda só o token de renovação (nunca a senha); o de acesso vive na memória e é renovado quando vence
+    function sfSet(d) {
+      sfSess = d.access_token;
+      sfExp = Date.now() + (d.expires_in || 3600) * 1000 - 60000;
+      if (d.refresh_token) { sfRef = d.refresh_token; lsSet(sfSessKey, sfRef); }
+    }
+    function sfForget() { sfSess = null; sfRef = null; sfExp = 0; lsSet(sfSessKey, null); }
+    async function sfFresh() {
+      if (sfSess && Date.now() < sfExp) return true;
+      if (!sfRef) return false;
+      try {
+        const r = await sfAuth('token?grant_type=refresh_token', { refresh_token: sfRef });
+        if (r.ok && r.data.access_token) { sfSet(r.data); return true; }
+        if (r.data && (r.data.error_code || r.data.error)) sfForget();
+      } catch (e) { /* sem rede: tenta de novo na próxima hora */ }
+      return false;
+    }
+    const sfShow = on => { $('sf-login').classList.toggle('hidden', on); $('sf-app').classList.toggle('hidden', !on); };
+    // monta um extrato no formato do BofA (resumo + lançamentos) para reaproveitar importText: dedupe, conferência e desfazer
+    function sfCsv(acc) {
+      const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+      const day = ts => new Date(ts * 1000).toISOString().slice(0, 10), mdyS = iso => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+      const bal = parseFloat(acc.balance), bd = day(acc['balance-date'] || Date.now() / 1000);
+      const rows = (acc.transactions || []).filter(t => !t.pending).sort((a, b) => a.posted - b.posted)
+        .map(t => `${mdyS(day(t.posted))},${q(t.description || t.payee || 'Sem descrição')},${q(t.amount)}`);
+      return `Description,,Summary Amt.\nEnding balance as of ${mdyS(bd)},,${isFinite(bal) ? q(bal.toFixed(2)) : ''}\n\nDate,Description,Amount\n${rows.join('\n')}\n`;
+    }
+    function sfRenderMap() {
+      const m = sfLoadMap();
+      $('sf-map').innerHTML = sfAccounts.length ? '<p class="text-xs text-slate-300">Qual conta do banco é cada uma no AURA?</p>' + sfAccounts.map(a =>
+        `<label class="flex items-center gap-2 text-sm text-slate-100"><span class="flex-1 min-w-0 truncate">${esc(a.org && a.org.name || '')} ${esc(a.name)}</span>
+         <select data-sfacc="${esc(a.id)}" class="px-2 py-2 rounded-xl bg-[#0d1a33] border border-white/15 text-sm min-h-[44px]">
+           <option value="">Ignorar</option><option value="checking"${m[a.id] === 'checking' ? ' selected' : ''}>Conta corrente</option><option value="savings"${m[a.id] === 'savings' ? ' selected' : ''}>Poupança</option></select></label>`).join('') : '';
+    }
+    $('sf-map').addEventListener('change', e => { const s = e.target.closest('[data-sfacc]'); if (!s) return; const m = sfLoadMap(); if (s.value) m[s.dataset.sfacc] = s.value; else delete m[s.dataset.sfacc]; sfSaveMap(m); });
+    async function sfEnter(signup) {
+      const email = $('sf-email').value.trim(), password = $('sf-pass').value;
+      if (!email || password.length < 6) { sfSay('Digite o e-mail e uma senha de pelo menos 6 caracteres.'); return; }
+      sfSay(signup ? 'Criando o login...' : 'Entrando...');
+      try {
+        const r = signup ? await sfAuth('signup', { email, password }) : await sfAuth('token?grant_type=password', { email, password });
+        $('sf-pass').value = '';
+        if (!r.ok) { sfSay(r.data.msg || r.data.error_description || 'Não deu certo. Confira o e-mail e a senha.'); return; }
+        if (signup && !r.data.access_token) { sfSay('Login criado. Abra o e-mail de confirmação do Supabase, confirme e depois toque em Entrar.'); return; }
+        sfSet(r.data); sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.'); sfProbe();
+      } catch (e) { sfSay('Sem conexão com o servidor.'); }
+    }
+    $('sf-login').addEventListener('submit', e => { e.preventDefault(); sfEnter(false); });
+    $('sf-signup').addEventListener('click', () => sfEnter(true));
+    $('sf-out').addEventListener('click', () => { sfForget(); sfAccounts = []; sfShow(false); sfSay('Você saiu.'); syncLine(); });
+    $('sf-connect').addEventListener('submit', async e => {
+      e.preventDefault(); const token = $('sf-token').value.trim(); if (!token) return;
+      sfSay('Conectando ao SimpleFIN...');
+      try {
+        const r = await sfCall({ action: 'connect', token });
+        $('sf-token').value = '';
+        if (r.ok) { lsSet(sfConnKey, '1'); sfDevOpen(false); }
+        sfSay(r.ok ? 'SimpleFIN conectado. Toque em "Atualizar do banco".' : (r.data.error || 'Não consegui conectar.') + ' Se o token já foi usado, gere outro no SimpleFIN.');
+      } catch (er) { sfSay('Sem conexão com o servidor.'); }
+    });
+    const sfHora = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    // mostra, em cada conta, o que o banco informou na última consulta: saldo atual, disponível e a diferença (pendências)
+    function sfBankLines() {
+      let bb = {}; try { bb = JSON.parse(lsGet(sfBankKey)) || {}; } catch (e) {}
+      for (const [k, id] of [['checking', 'acct-checking-bank'], ['savings', 'acct-savings-bank']]) {
+        const b = bb[k], el = $(id); if (!el) continue;
+        if (!b || !isFinite(b.bal)) { el.textContent = ''; continue; }
+        const hh = new Date(b.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const diff = b.avail == null ? 0 : Math.round((b.avail - b.bal) * 100) / 100;
+        el.textContent = `Banco (${hh}): atual ${fmt(b.bal)}` + (b.avail == null ? '' : ` · disponível ${fmt(b.avail)}`) + (diff ? ` · pendências ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} (o app usa o disponível)` : '');
+      }
+    }
+    // o banco mostra em destaque o saldo DISPONÍVEL (já com depósitos liberados e compras pendentes): o app passa a usar esse número
+    function sfUseAvail(acct, v) {
+      const L = acct === 'savings' ? state.sav : state;
+      L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct))); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
+      save(); render();
+    }
+    function sfLastLabel() { syncLine(); const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
+    // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
+    async function sfRun(auto) {
+      if (sfBusy) return; sfBusy = true; sfFail = false; syncLine();
+      try {
+        if (!(await sfFresh())) {
+          if (!sfRef) { sfShow(false); sfSay('Sessão expirada. Entre de novo para atualizar.'); }
+          else { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); }
+          return;
+        }
+        const since = $('sf-since').value; if (!auto) sfSay('Buscando no banco...');
+        const body = { action: 'sync' };
+        if (auto) body.start = Math.floor(Date.now() / 1000) - 14 * 86400; else if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
+        const r = await sfCall(body);
+        if (auto) sfDayInc();
+        if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); }
+        if (!r.ok) { sfFail = true; sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + SF_EVERY; return; }
+        sfAccounts = r.data.accounts || []; sfRenderMap();
+        const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
+        if (!chosen.length) { sfSay(`Encontrei ${sfAccounts.length} conta(s). Escolha acima qual é a corrente e qual é a poupança e toque em Atualizar de novo.`); return; }
+        const notes = [];
+        for (const a of chosen) {
+          const before = state.txs.length;
+          importText(sfCsv(a), m[a.id]);
+          const av = parseFloat(a['available-balance']); if (isFinite(av)) sfUseAvail(m[a.id], av);
+          notes.push(`${ACCT[m[a.id]]}: +${state.txs.length - before} lançamentos, saldo ${a.balance}`);
+        }
+        const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
+        lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
+        sfFail = false; lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
+        const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
+        sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
+      } catch (e) { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; syncLine(); }
+    }
+    // aparelho novo (ex.: celular): a conexão do SimpleFIN fica guardada no servidor, então basta entrar; testa uma consulta curta, esconde o campo do token e identifica as contas pelo nome
+    async function sfProbe() {
+      if (lsGet(sfConnKey) === '1' || sfBusy) return;
+      try {
+        if (!(await sfFresh())) return;
+        const r = await sfCall({ action: 'sync', start: Math.floor(Date.now() / 1000) - 86400 });
+        if (r.status === 409) { sfDevOpen(true); return; }
+        if (!r.ok) return;
+        lsSet(sfConnKey, '1'); sfDevOpen(false); sfAccounts = r.data.accounts || [];
+        const m = sfLoadMap();
+        if (!Object.keys(m).length) {
+          for (const a of sfAccounts) { const n = ((a.org && a.org.name || '') + ' ' + (a.name || '')).toLowerCase(); if (/sav|poup/.test(n)) m[a.id] = 'savings'; else if (/chk|check|advantage|corrente|adv /.test(n)) m[a.id] = 'checking'; }
+          sfSaveMap(m);
+        }
+        sfRenderMap(); sfRun(false);
+      } catch (e) {}
+    }
+    $('sf-sync').addEventListener('click', () => sfRun(false));
+    // ATUALIZAÇÃO NO CELULAR (auditoria): nada roda com a página fechada ou suspensa; só sincroniza com ela viva.
+    // - app aberto em primeiro plano: setInterval de 60s chama sfTick('timer') -> sincroniza a cada 2 h.
+    // - voltar do segundo plano / abrir: visibilitychange (também no WebView do Capacitor), pageshow (persisted, bfcache do Safari),
+    //   focus e online chamam sfTick() -> sincroniza se já passaram 30 min (SF_OPEN). Timers de aba suspensa não rodam, por isso esses gatilhos.
+    // - aba do Safari suspensa/descartada: ao reabrir recarrega e o sfFresh() abaixo refaz o login pelo refresh token guardado.
+    // - refresh token inválido (sessão perdida): sfForget() e a linha de status leva ao quadro Banco para entrar de novo.
+    // - offline: não gasta consulta (só conta após resposta do servidor); pausa 5 min e o evento 'online' tenta de novo na hora.
+    // - limite do servidor: no máximo SF_DAY_MAX consultas automáticas por dia (aura-sf-day); o botão manual nunca é bloqueado.
+    const sfToday = () => isoDate(new Date());
+    function sfDayN() { try { const o = JSON.parse(lsGet(sfDayKey)); return o && o.d === sfToday() ? (+o.n || 0) : 0; } catch (e) { return 0; } }
+    function sfDayInc() { lsSet(sfDayKey, JSON.stringify({ d: sfToday(), n: sfDayN() + 1 })); }
+    function sfTick(kind) {
+      if (document.hidden || !sfRef || sfBusy || lsGet(sfAutoKey) === '0' || Date.now() < sfPause || Date.now() < sfNetPause) return;
+      if (!Object.keys(sfLoadMap()).length || sfDayN() >= SF_DAY_MAX) return;
+      if (Date.now() - sfLastTime() < (kind === 'timer' ? SF_EVERY : SF_OPEN) - 5000) return;
+      sfRun(true);
+    }
+    function sfAgo(t) {
+      const m = Math.floor((Date.now() - t) / 60e3), pd = n => String(n).padStart(2, '0');
+      if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; if (m < 1440) return `há ${Math.floor(m / 60)} h`;
+      const d = new Date(t), y = new Date(Date.now() - 864e5);
+      return d.toDateString() === y.toDateString() ? `ontem ${pd(d.getHours())}:${pd(d.getMinutes())}` : sfHora(t);
+    }
+    // linha 'Atualizado há …' junto ao saldo (visível no celular sem abrir menu)
+    function syncLine() {
+      const el = $('sync-text'); if (!el) return;
+      const t = sfLastTime();
+      if (sfBusy) el.textContent = 'Atualizando…';
+      else if (sfFail) el.innerHTML = '<button type="button" data-sync style="min-height:44px" class="underline text-amber-300 text-left">Não consegui atualizar: toque para tentar de novo</button>';
+      else if (!sfRef) el.textContent = 'Banco não conectado';
+      else el.textContent = t ? 'Atualizado ' + sfAgo(t) : 'Ainda não atualizado';
+      $('sync-btn').disabled = sfBusy; $('sync-btn').classList.toggle('animate-pulse', sfBusy);
+    }
+    $('sync-line').addEventListener('click', e => { if (!e.target.closest('[data-sync]')) return; if (!sfRef) sfOpen(); else sfRun(false); });
+    const sfWake = () => { syncLine(); sfTick(); };
+    window.addEventListener('pageshow', e => { if (e.persisted) sfWake(); });
+    window.addEventListener('focus', sfWake);
+    window.addEventListener('online', () => { sfNetPause = 0; sfWake(); });
+    sfDevOpen(lsGet(sfConnKey) !== '1');
+    $('sf-newpass').addEventListener('submit', async e => {
+      e.preventDefault(); const pw = $('sf-np').value;
+      if (pw.length < 8) { sfSay('A senha nova precisa de pelo menos 8 caracteres.'); return; }
+      try {
+        if (!(await sfFresh())) { sfSay('Sessão expirada. Entre de novo.'); return; }
+        const r = await sfPost('auth/v1/user', { password: pw }, true, 'PUT');
+        $('sf-np').value = '';
+        sfSay(r.ok ? 'Senha trocada. Use a nova no próximo login.' : (r.data.msg || r.data.error_description || 'Não consegui trocar a senha.'));
+      } catch (er) { sfSay('Sem conexão com o servidor.'); }
+    });
+    sfBankLines();
+    $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
+    $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
+    setInterval(() => { syncLine(); sfTick('timer'); }, 60e3); document.addEventListener('visibilitychange', sfWake); syncLine();
+    // volta logado se já entrou antes neste aparelho
+    sfRef = lsGet(sfSessKey);
+    if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfProbe(); sfTick(); } else syncLine(); });
+    const sfOpen = () => { if (window.__abas) window.__abas.abrir('banco'); $('sf-box').open = true; $('sf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('sf-pass').focus({ preventScroll: true }); } catch (e) {} };
+    $('btn-bank').addEventListener('click', sfOpen);
+    if (location.hash === '#banco') sfOpen();
+    $('sf-since').value = `${new Date().getFullYear()}-01-01`;
+    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, syncLine, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
+    // ---- /SIMPLEFIN ----
+    if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, setMonth: m => { viewMonth = m; render(); } };
+
+    // ---------- GRÁFICO ----------
+    try {
+      const ctx = $('sexyChart').getContext('2d');
+      const CY = '#1fb09f', VI = '#9b8afb', tick = { color: '#94a3b8' }, grid = { color: 'rgba(255,255,255,.06)' };
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [
+          { label: 'Receitas', data: [], borderColor: CY, backgroundColor: 'rgba(31,176,159,.08)', fill: 'origin', tension: 0, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6 },
+          { label: 'Gastos', data: [], borderColor: VI, backgroundColor: 'transparent', fill: false, tension: 0, borderWidth: 2, borderDash: [6, 4], pointRadius: 4, pointStyle: 'rectRot', pointHoverRadius: 6 }
+        ] },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          layout: { padding: { top: 8 } }, plugins: { legend: { align: 'start', labels: { padding: 14, color: '#cbd5e1', usePointStyle: true, font: { family: 'Plus Jakarta Sans', weight: '600' } } },
+                     tooltip: { backgroundColor: '#0a1428', borderColor: 'rgba(255,255,255,.2)', borderWidth: 1, padding: 12, usePointStyle: true,
+                       callbacks: { title: i => { const c = lastChartMonths[i[0].dataIndex]; return c ? monthLabel(c.m) : ''; }, label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+          scales: { x: { grid, ticks: { ...tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 } }, y: { beginAtZero: true, min: 0, grid, ticks: { ...tick, callback: v => fmtShort(v) } } }
+        }
+      });
+    } catch (e) { $('chart-fallback').classList.remove('hidden'); }
+
+    try { render(); } catch (e) {   // estado salvo que passa na validação mas quebra a tela: guarda cópia e volta à demonstração
+      try { localStorage.setItem(KEY + '-backup', JSON.stringify(state)); } catch (e2) {}
+      state = seed(); viewMonth = null; save(); render();
+    }
+
+
+    // ---------- ABAS (celular ≤767px) ----------
+    // Cada "quadrado" é marcado com data-aba no HTML; aqui só montamos a barra e guardamos a aba escolhida.
+    // Aba padrão: Zelle entrando, se já houver Zelle recebido (é o dinheiro que acabou de chegar, o mais "vivo");
+    // sem Zelle, Envelopes (sempre tem conteúdo útil: quanto ainda pode gastar por categoria); senão a 1ª disponível.
+    // A escolha vai para location.hash (#aba=env) e, em try/catch, para localStorage. O hash só é reescrito se estiver
+    // vazio ou já for #aba=… (assim #test e #banco continuam funcionando).
+    (function abas() {
+      const LISTA = [['zelle', '💸', 'Zelle'], ['palavras', '💬', 'Mês em palavras'], ['parc', '🧾', 'Parcelamentos'], ['contas', '🏦', 'Contas'],
+        ['mm', '📅', 'Mês a mês'], ['graficos', '📈', 'Gráficos'], ['resumo', '📊', 'Resumo'], ['env', '🗂️', 'Envelopes'], ['saude', '💚', 'Saúde'],
+        ['ops', '🕘', 'Operações'], ['banco', '🔗', 'Banco']];
+      const main = $('main'), nav = $('abas'), lista = $('abas-lista');
+      const mq = matchMedia('(max-width: 767px)'), reduz = matchMedia('(prefers-reduced-motion: reduce)');
+      const SK = 'aura-aba';
+      let ativa = null, escolhida = false;
+      const paineis = id => [...main.querySelectorAll('[data-aba~="' + id + '"]')];
+      const disponivel = id => paineis(id).some(e => !e.classList.contains('hidden'));   // respeita o que o app esconde por regra
+      const padrao = () => {
+        if (disponivel('zelle') && !$('zelle-body').classList.contains('hidden')) return 'zelle';
+        if (disponivel('env')) return 'env';
+        const c = LISTA.find(a => disponivel(a[0])); return c ? c[0] : 'zelle';
+      };
+      const chips = {};
+      LISTA.forEach(([id, ic, nome]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = 'aba-' + id; b.className = 'aba-chip'; b.setAttribute('role', 'tab'); b.dataset.abaId = id;
+        b.setAttribute('aria-selected', 'false'); b.tabIndex = -1;
+        const i = document.createElement('span'); i.setAttribute('aria-hidden', 'true'); i.textContent = ic;
+        b.append(i, document.createTextNode(nome));
+        lista.appendChild(b); chips[id] = b;
+        const ids = paineis(id).map((e, n) => { if (!e.id) e.id = 'aba-p-' + id + (n ? '-' + n : ''); return e.id; });
+        b.setAttribute('aria-controls', ids.join(' '));
+      });
+      // papéis tabpanel só no celular (no desktop o HTML fica exatamente como era)
+      const papeis = () => {
+        main.querySelectorAll('[data-aba]').forEach(e => {
+          const id = e.dataset.aba.split(' ')[0];
+          if (mq.matches) {
+            if (!e.hasAttribute('role')) { e.setAttribute('role', 'tabpanel'); e.dataset.abaRole = '1'; }
+            if (!e.hasAttribute('aria-label') && !e.hasAttribute('aria-labelledby')) { e.setAttribute('aria-labelledby', 'aba-' + id); e.dataset.abaLb = '1'; }
+          } else {
+            if (e.dataset.abaRole) { e.removeAttribute('role'); delete e.dataset.abaRole; }
+            if (e.dataset.abaLb) { e.removeAttribute('aria-labelledby'); delete e.dataset.abaLb; }
+          }
+        });
+      };
+      const redesenhar = () => requestAnimationFrame(() => { [chart, zelleChart].forEach(c => { try { if (c) c.resize(); } catch (e) {} }); });
+      const medir = () => main.style.setProperty('--abas-h', (nav.offsetHeight || 64) + 'px');
+      const centrar = id => { const b = chips[id]; if (!b || !lista.clientWidth) return; lista.scrollTo({ left: b.offsetLeft - (lista.clientWidth - b.offsetWidth) / 2, behavior: reduz.matches ? 'auto' : 'smooth' }); };
+      function selecionar(id, o) {
+        o = o || {};
+        if (!disponivel(id)) id = padrao();
+        const grudada = mq.matches && nav.getBoundingClientRect().top <= (parseFloat(getComputedStyle(nav).top) || 0) + 1;   // medir antes de trocar o conteúdo
+        ativa = id; if (o.usuario) escolhida = true;
+        main.dataset.abaAtiva = id;
+        LISTA.forEach(([k]) => { const sel = k === id; chips[k].setAttribute('aria-selected', sel ? 'true' : 'false'); chips[k].tabIndex = sel ? 0 : -1; });
+        if (mq.matches) {
+          if (/^(#aba=.*)?$/.test(location.hash)) { try { history.replaceState(null, '', '#aba=' + id); } catch (e) {} }
+          if (o.usuario) { try { localStorage.setItem(SK, id); } catch (e) {} }
+          medir(); centrar(id); redesenhar();
+          // ao trocar de aba, volta ao começo do conteúdo (só se a barra já está grudada no topo; se a página está no topo, o saldo continua à vista)
+          if (o.rolar !== false && (grudada || o.forcarRolagem)) {
+            const alvo = paineis(id).find(e => e.offsetParent !== null);
+            if (alvo) alvo.scrollIntoView({ behavior: reduz.matches ? 'auto' : 'smooth', block: 'start' });
+          }
+        }
+        if (o.foco) chips[id].focus();
+      }
+      lista.addEventListener('click', e => { const b = e.target.closest('.aba-chip'); if (b) selecionar(b.dataset.abaId, { usuario: true }); });
+      lista.addEventListener('keydown', e => {
+        const vis = LISTA.map(a => chips[a[0]]).filter(b => !b.hidden); const i = vis.indexOf(document.activeElement); if (i < 0) return;
+        let j = -1;
+        if (e.key === 'ArrowRight') j = (i + 1) % vis.length; else if (e.key === 'ArrowLeft') j = (i - 1 + vis.length) % vis.length;
+        else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = vis.length - 1;
+        if (j < 0) return; e.preventDefault(); selecionar(vis[j].dataset.abaId, { usuario: true, foco: true });
+      });
+      function atualizar() {
+        LISTA.forEach(([id]) => { chips[id].hidden = !disponivel(id); });
+        if (!ativa) return;
+        if (!disponivel(ativa) || (!escolhida && ativa !== padrao())) selecionar(padrao(), { rolar: false });
+      }
+      new MutationObserver(atualizar).observe(main, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      const sobre = () => { papeis(); medir(); redesenhar(); };
+      (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(sobre);
+      addEventListener('resize', medir);
+      addEventListener('hashchange', () => { const m = /^#aba=([a-z]+)$/.exec(location.hash); if (m && chips[m[1]]) selecionar(m[1], { usuario: true, forcarRolagem: true }); });
+      // escolha inicial: hash > #banco > última aba lembrada > padrão
+      let ini = null, m = /^#aba=([a-z]+)$/.exec(location.hash);
+      if (m && chips[m[1]]) ini = m[1];
+      else if (location.hash === '#banco') ini = 'banco';
+      else { try { const v = localStorage.getItem(SK); if (v && chips[v]) ini = v; } catch (e) {} }
+      escolhida = !!ini;
+      LISTA.forEach(([id]) => { chips[id].hidden = !disponivel(id); });
+      papeis(); selecionar(ini || padrao(), { rolar: false }); medir();
+      window.__abas = { abrir: id => selecionar(id, { usuario: true, forcarRolagem: true }), ativa: () => ativa };
+    })();
+
+  })();
+  </script>
+  <script>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
+  }
+  </script>
+</body>
+</html>

@@ -163,17 +163,17 @@
     @media (max-width: 767px) {
       main#main { display: flex; flex-direction: column; gap: 0; }
       main#main > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-      main#main > * + * { margin-top: .875rem !important; }
+      main#main > * + * { margin-top: 1rem !important; }
       #topo { display: contents; }               /* o bloco do saldo e o Zelle viram filhos diretos do <main>: a barra fica sticky em todo o <main> */
-      #topo > * + * { margin-top: .875rem; }
+      #topo > * + * { margin-top: 1rem; }
       main[data-aba-ativa] .abas { display: block; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; margin-top: .5rem !important;
         background: rgba(7,13,28,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(255,255,255,.1);
-        padding: .375rem 0; min-width: 0; }
+        padding: .5rem 0; min-width: 0; }
       .abas-lista { display: flex; gap: .5rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
         scrollbar-width: none; padding: .125rem .125rem; }
       .abas-lista::-webkit-scrollbar { display: none; }
-      .aba-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .4rem .95rem; border-radius: 999px; scroll-snap-align: center;
-        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); color: #e2e8f0; font-size: .875rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+      .aba-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem 1rem; border-radius: 999px; scroll-snap-align: center;
+        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #e2e8f0; font-size: .875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
         transition: background .15s, color .15s, border-color .15s; }
       .aba-chip[hidden] { display: none; }
       .aba-chip[aria-selected="true"] { background: #2dd4bf; border-color: #2dd4bf; color: #04121f; }
@@ -194,7 +194,22 @@
       main [data-aba].glass-sexy, main [data-aba] .glass-sexy { padding: 1rem !important; }
       main [data-aba].grid { gap: 1rem !important; }
       #chart-sec .h-72 { height: 16rem; }
-      #instalar { margin-top: .875rem !important; }
+      #instalar { margin-top: 1rem !important; }
+      /* ---- unslop (polish, só celular) ---- */
+      body { background-image: none; }                                         /* sem lavagem radial ciano */
+      .aba-chip > span[aria-hidden] { display: none; }                         /* emoji das abas: só o rótulo */
+      .cat-emoji { display: none; }                                            /* emoji das categorias nos envelopes */
+      #demo-banner { padding: .75rem 1rem !important; gap: .5rem .75rem; }
+      #sync-line { margin-top: 0; }
+      .surface-quiet { padding: 1rem 0; }
+      .surface-quiet > p { margin-top: .25rem !important; }
+      .surface-quiet > p.font-num { margin-top: .5rem !important; }
+      main [data-aba] h2 > i, main [data-aba] h3 > i { color: #94a3b8 !important; width: 1.25rem; text-align: center; }
+      #subs-total { color: #cbd5e1 !important; }
+      .env-rev { background: rgba(245,158,11,.14); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); padding: 0 .5rem; font-weight: 600; }
+      main .font-extrabold, main .font-black, main .xp h2, main [data-aba] h3, .env-v { font-weight: 600; }
+      .env-val, .env-v, main table .font-num { letter-spacing: 0; }
+      main [data-aba] .rounded-2xl { border-radius: 12px; }
     }
     @keyframes abaIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   </style>
@@ -1142,7 +1157,7 @@
         const rev = k === 'outros' && spent > 0 ? ` <span class="env-rev">Revisar · ${share}% dos gastos do mês</span>` : '';
         return `<div class="space-y-2" data-envcard="${k}" style="min-width:0">
           <button type="button" class="env-btn" data-env="${k}" aria-expanded="${open}" aria-controls="${pid}">
-            <span class="env-name text-sm text-slate-100">${CATS[k]}${flag}${rev}</span>
+            <span class="env-name text-sm text-slate-100">${CATS[k].replace(/^(\S+)(\s+)/, '<span class="cat-emoji">$1</span>$2')}${flag}${rev}</span>
             <span class="${warn ? 'text-rose-400' : 'text-teal-300'} font-num text-xs whitespace-nowrap env-val">${fmtShort(spent)} / ${cap ? fmtShort(cap) : 'sem teto'}</span>
             <i class="fa-solid fa-chevron-right env-chev" aria-hidden="true"></i>
           </button>
