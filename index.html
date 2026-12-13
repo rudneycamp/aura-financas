@@ -541,15 +541,15 @@
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const CATS = { moradia: '🏠 Moradia', alimentacao: '🛒 Alimentação', lazer: '🎮 Lazer & Viagem', transporte: '🚗 Transporte', outros: '🧾 Outros',
-                   gasolina: '⛽ Gas station', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
+                   gasolina: '⛽ Gas station', seguros: '🛡️ Seguros (Insurance)', amazon: '📦 Amazon', roupas: '👕 Roupas', carros: '🚘 Carros (lavagem, peças, oficina)', ia: '🤖 IA (Anthropic, OpenAI...)', saude: '🩺 Saúde', dividas: '💳 Dívidas & Parcelas', impostos: '🏛️ Impostos & Taxas', tarifas: '🏦 Tarifas do banco',
                    saques: '🏧 Saques em dinheiro', pessoas: '💸 Pagamentos a pessoas (Zelle)' };   // as 5 antigas primeiro (ordem posicional preservada)
     const CORE = ['moradia', 'alimentacao', 'lazer', 'transporte', 'outros'];   // categorias antigas: sempre têm teto/envelope; as novas só aparecem quando usadas
     const EXP = Object.keys(CATS);
     const ALL_CATS = { ...CATS, receita: '💰 Receita', transfer: '🔁 Transferência' };
     const plain = l => l.replace(/^\S+\s+/, '');   // rótulo sem o emoji (alguns emojis têm 2 ou 3 unidades)
     const catName = k => plain(CATS[k]);
-    const CATV = 8;   // versão das regras (7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
-    const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte'].includes(k));   // onde recorrências (assinaturas) são procuradas
+    const CATV = 10;   // versão das regras (7 = BNPL; 6 = transferências próprias; 5 = redes de comida dos EUA)
+    const SUBCATS = EXP.filter(k => !['moradia', 'alimentacao', 'transporte', 'gasolina', 'carros', 'roupas'].includes(k));   // onde recorrências (assinaturas) são procuradas
     // transferência entre contas PRÓPRIAS (corrente, poupança, fatura do cartão): nunca é renda nem gasto. 'BKOFAMERICA ATM ...' (saque/depósito) NÃO entra aqui.
     const TRANSFER_RE = new RegExp([
       'online (banking )?(scheduled |recurring )?(transfer|xfer)', '\\b(mobile|internal|scheduled|recurring|funds|preauthorized|pre-authorized|automatic|auto|overdraft protection|savings|account) (banking )?(transfer|xfer)',
@@ -564,13 +564,17 @@
       ['tarifas',     /maintenance fee|monthly (service )?fee|service fee|overdraft|\bnsf\b|atm fee|non-?(bofa|bkofa\w*) atm|foreign (transaction|exchange) fee|wire (transfer )?fee/i],
       ['saques',      /withdrw|withdrawal|cash withdr|atm withdr/i],
       ['dividas',     new RegExp(BNPL_RE.source + '|' + DEBT_RE.source, 'i')],
-      ['saude',       /oscar ?health|perinat|clinic|medical|pharmac|\bcvs\b|walgreens|dental|dentist|doctor|hospital|urgent care|labcorp|quest diag|optical|pediatr|\bhealth/i],
+      ['saude',       /phr elite|dna therapy|oscar ?health|perinat|clinic|medical|pharmac|\bcvs\b|walgreens|dental|dentist|doctor|hospital|urgent care|labcorp|quest diag|optical|pediatr|\bhealth/i],
       ['impostos',    /lake county t|county tax|tax collector|\birs\b|\bdmv\b|property tax|dept\.? of revenue|tax commissioner|\btaxes?\b/i],
-      ['transporte',  /direct auto|auto ins\b|car insurance/i],   // seguro do carro fica em Transporte: é custo do carro, junto com combustível/pedágio
-      ['moradia',     /\brent\b(?!\s+a\s+car)|res ?prop|mortgage|apartment|\bhoa\b|\belectric\b|duke energy|\bfpl\b|\bwater\b|utilit|comcast|xfinity|spectrum|insurance|geico|state farm|\bat&t\b|verizon|t-mobile|orlando utilities|waste management|home depot|\blowe'?s\b|mini sto|self.?storage|public storage|extra space|cubesmart/i],   // guardamento é custo fixo da casa
-      ['gasolina',    /\bshell\b|exxon|\bmobil\b|chevron|\bbp\b|\bbp#|sunoco|wawa|racetrac|race trac|7-?\s?eleven|circle k|speedway|valero|texaco|marathon|citgo|murphy (usa|express)|quik ?trip|\bqt\b ?\d|sheetz|buc-?ee|\bpilot\b|flying j|love'?s travel|casey'?s|kwik (trip|star)|thorntons|cumberland farms|gulf oil|phillips 66|conoco|\barco\b|\bampm\b|costco (gas|fuel)|sam'?s (club )?fuel|(wm|wal-?mart) fuel|\bgas( station)?\b|\bfuel\b|fastrac|pantry|rotten robbie|royal farms|maverik|holiday station|getgo|go-?mart/i],
-      ['alimentacao', /publix|wal-?mart|wm supercenter|target|costco|kroger|aldi|whole foods|trader joe|restaurant|olive garden|applebee|outback|ihop|denny|cracker barrel|texas roadhouse|chili'?s|mcdonald|starbucks|chipotle|doordash|uber eats|grubhub|pizza|cafe|coffee|bakery|grocery|chick-fil|wendy|burger|hoagie|\bdeli\b|sandwich|bagel|taco|sprouts|\blidl\b|food lion|panera|dunkin|domino|popeyes|\bkfc\b|dollar tree|longhorn|logan'?s (roadhouse)?|ruth'?s chris|red lobster|cheesecake factory|bonefish|carrabba|maggiano|red robin|buffalo wild|\bbww\b|bj'?s (restaurant|brewhouse)|hooters|twin peaks|golden corral|bob evans|waffle house|first watch|\bsonic drive|burger king|\bwendy'?s|\bwendys\b|taco bell|popeye|jersey mike|jimmy john|firehouse sub|publix sub|arby'?s|five guys|whataburger|in-?n-?out|shake shack|zaxby|wingstop|raising cane|culver'?s|dairy queen|\bdq\b ?(grill|\d)|krispy kreme|tim hortons|panda express|qdoba|moe'?s (southwest|\d)|papa john|little caesars|pizza hut|marco'?s pizza|tgi ?fridays?|ruby tuesday|\bsubway\b(?! ?(mta|transit|fare|metro))|\bsq ?\*.*\b(grill|kitchen|bbq|sushi|diner|eatery|bistro|tavern|pub|bar)\b|\btst ?\*|diner|\bgrill\b|kitchen|\bbbq\b|barbecue|sushi|taqueria|pizzeria|steakhouse|steak ?house|eatery|bistro|brewery|taproom|ice cream|donut|doughnut|instacart|uber ?\*? ?eats|postmates|seamless|dd ?\*? ?doordash|\bwings?\b|noodle|ramen|pho\b|\bpub\b/i],
-      ['transporte',  /uber|lyft|sunpass|\btoll\b|parking|autozone|jiffy|e-?zpass|jiffy lube/i],
+      ['seguros',     /direct auto|auto ins|car insurance|insurance|\bins\b premium|geico|state farm|progressive ins|allstate|farmers ins|liberty mutual|lemonade|assurant|renters? ins/i],   // seguros (carro, casa, vida): categoria própria; plano de saúde (Oscar) fica em Saúde, que vem antes
+      ['moradia',     /\brent\b(?!\s+a\s+car)|natural gas|gas (bill|co\b|company|service)|teco|res ?prop|mortgage|apartment|\bhoa\b|\belectric\b|duke energy|\bfpl\b|\bwater\b|utilit|comcast|xfinity|spectrum|insurance|geico|state farm|\bat&t\b|verizon|t-mobile|orlando utilities|waste management|home depot|\blowe'?s\b|mini sto|self.?storage|public storage|extra space|cubesmart/i],   // guardamento é custo fixo da casa
+      ['gasolina',    /\bshell\b|exxon|\bmobil\b|chevron|\bbp\b|\bbp#|sunoco|wawa|racetrac|race trac|7-?\s?eleven|circle k|speedway (#|\d|llc|gas)|valero|texaco|marathon (petroleum|gas|oil|#|\d)|citgo|murphy (usa|express)|quik ?trip|\bqt\b ?\d|sheetz|buc-?ee|\bpilot (travel|flying|#|\d)|flying j|love'?s travel|casey'?s|kwik (trip|star)|thorntons|cumberland farms|gulf oil|phillips 66|conoco|\barco\b|\bampm\b|costco (gas|fuel)|sam'?s (club )?fuel|(wm|wal-?mart) fuel|\bgas station\b|(?<!natural )(?<!nat )\bgas\b(?! (bill|co\b|company|service))|\bfuel\b|fastrac|circle ?k(ey)?|murphy ?(atwal|usa|express)|\brebel\b|rotten robbie|royal farms|maverik|holiday station|getgo|go-?mart/i],
+      ['ia',          /anthropic|claude\.ai|openai|chatgpt|midjourney|perplexity|\bcursor\b|github copilot|elevenlabs|replit|lovable|runway ?ml|\bx\.ai\b|google gemini|suno\.|hugging ?face|abacus\.ai|oreate/i],
+      ['amazon',      /amazon|amzn/i],
+      ['roupas',      /carter'?s|old navy|\bgap (outlet|kids|factory|inc|stores?)\b|\bthe gap\b|h&m|\bzara\b|\bnike\b|adidas|ross dress|tj ?maxx|marshalls|burlington|kohl'?s|macy'?s|children'?s place|gymboree|shein|forever 21|american eagle|hollister|aeropostale|nordstrom|skechers|foot ?locker|shoe carnival|fashion nova|hanes|under armour|lululemon|uniqlo|primark|\btemu\b|\bdsw\b|payless shoe|\bjustice (stores?|clothing|#)|once upon a child|ross stores|oshkosh/i],
+      ['carros',      /car ?wash|mister car|autozone|o'?reilly auto|advance auto|pep boys|napa auto|firestone|discount tire|\bmidas\b|\bmonro\b|valvoline|meineke|jiffy|oil change|auto ?repair|tire (shop|kingdom)|mavis|safelite|auto ?parts|auto detail|car detail|towing|collision|\bmaaco\b|carvana|copart|jiffy lube/i],
+      ['alimentacao', /\bbj'?s\b|publix|wal-?mart|wm supercenter|target|costco|kroger|aldi|whole foods|trader joe|restaurant|olive garden|applebee|outback|ihop|denny|cracker barrel|texas roadhouse|chili'?s|mcdonald|starbucks|chipotle|doordash|uber eats|grubhub|pizza|cafe|coffee|bakery|grocery|chick-fil|wendy|burger|hoagie|\bdeli\b|sandwich|bagel|taco|sprouts|\blidl\b|food lion|panera|dunkin|domino|popeyes|\bkfc\b|dollar tree|longhorn|logan'?s (roadhouse)?|ruth'?s chris|red lobster|cheesecake factory|bonefish|carrabba|maggiano|red robin|buffalo wild|\bbww\b|bj'?s (restaurant|brewhouse)|hooters|twin peaks|golden corral|bob evans|waffle house|first watch|\bsonic drive|burger king|\bwendy'?s|\bwendys\b|taco bell|popeye|jersey mike|jimmy john|firehouse sub|publix sub|arby'?s|five guys|whataburger|in-?n-?out|shake shack|zaxby|wingstop|raising cane|culver'?s|dairy queen|\bdq\b ?(grill|\d)|krispy kreme|tim hortons|panda express|qdoba|moe'?s (southwest|\d)|papa john|little caesars|pizza hut|marco'?s pizza|tgi ?fridays?|ruby tuesday|\bsubway\b(?! ?(mta|transit|fare|metro))|\bsq ?\*.*\b(grill|kitchen|bbq|sushi|diner|eatery|bistro|tavern|pub|bar)\b|\btst ?\*|diner|\bgrill\b|kitchen|\bbbq\b|barbecue|sushi|taqueria|pizzeria|steakhouse|steak ?house|eatery|bistro|brewery|taproom|ice cream|donut|doughnut|instacart|uber ?\*? ?eats|postmates|seamless|dd ?\*? ?doordash|\bwings?\b|noodle|ramen|pho\b|\bpub\b/i],
+      ['transporte',  /uber|lyft|sunpass|\btoll\b|parking|e-?zpass/i],
       ['lazer',       /netflix|spotify|hulu|disney|\bhbo\b|youtube|\bamc\b|cinema|theat|\bsteam\b|playstation|xbox|airline|\bdelta air|united air|southwest|hotel|airbnb|marriott|hilton|expedia|apple\.com\/bill|google \*|ticketmaster|stubhub|peacock|paramount|audible|nintendo/i]
     ];
     const INCOME_RE = /zelle payment from|atm\b.*\bdeposit|\bdeposit\b|interest earned|\bpayroll\b|direct dep/i;   // entrada de dinheiro nunca vira "reembolso" de um gasto
@@ -626,8 +630,8 @@
     { const L = {}; if (state.learned && typeof state.learned === 'object' && !Array.isArray(state.learned)) for (const [k, v] of Object.entries(state.learned)) if (k && ALL_CATS[v]) L[k] = v; state.learned = L; }   // campo extra tolerado pelo valid; aqui só higienizado
     if ((state.catv || 0) < CATV) {   // migração: recategoriza 'outros' antigos com as regras novas, sem tocar no que o usuário escolheu à mão
       if (!state.demo) for (const t of state.txs) {
-        if (!['outros', 'transporte', 'alimentacao'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
-        const c = categorize(t.desc, t.amount); if (c !== t.cat && (t.cat === 'outros' || c === 'gasolina')) t.cat = c;
+        if (!['outros', 'transporte', 'alimentacao', 'moradia', 'lazer'].includes(t.cat) || t.src === 'manual' || t.catMan || learnedCat(t.desc)) continue;
+        const c = categorize(t.desc, t.amount); if (c !== t.cat && (t.cat === 'outros' || ['gasolina', 'seguros', 'amazon', 'roupas', 'carros', 'ia'].includes(c))) t.cat = c;
       }
       if (!state.demo) for (const t of state.txs) if (t.cat !== 'transfer' && t.src !== 'manual' && !t.catMan && TRANSFER_RE.test(ruleDesc(t.desc))) t.cat = 'transfer';   // v6: transferências próprias salvas como renda/gasto
       if (!state.demo) pairTransfers(state.txs);
@@ -777,8 +781,13 @@
       [/pessoa/, 'Pagamentos feitos direto para pessoas ou empresas pequenas, em geral por Zelle.'],
       [/moradia/, 'Aluguel, contas da casa (luz, água, internet) e itens para a casa.'],
       [/alimenta/, 'Mercado, restaurantes e delivery.'],
+      [/amazon/, 'Compras na Amazon (inclui Prime).'],
+      [/roupa/, 'Roupas e calçados.'],
+      [/carros/, 'Lavagem, peças, óleo, pneus e oficina.'],
+      [/\bia\b|anthropic/, 'Ferramentas de inteligência artificial (Claude, ChatGPT...).'],
+      [/seguro|insurance/, 'Seguro do carro, da casa e outros seguros (Direct Auto, Geico, State Farm...).'],
       [/gas station|gasolina/, 'Postos de gasolina (Shell, 7-Eleven, Wawa, RaceTrac, Circle K...).'],
-      [/transporte/, 'Seguro do carro, pedágio, estacionamento e apps de transporte.'],
+      [/transporte/, 'Pedágio, estacionamento e apps de transporte.'],
       [/lazer/, 'Streaming, passeios e viagens.'],
       [/outros/, 'Gastos que não se encaixam nas outras categorias. Vale revisar os maiores.']
     ];
