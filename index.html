@@ -62,6 +62,20 @@
     .env-total { display: flex; justify-content: space-between; gap: .5rem; padding-top: .5rem; margin-top: .25rem; border-top: 1px solid rgba(255,255,255,.15); font-size: .875rem; font-weight: 800; }
     .env-note { font-size: .75rem; line-height: 1.35; color: #cbd5e1; margin: 0; overflow-wrap: anywhere; }
     .env-rev { display: inline-block; padding: 0 .4rem; border-radius: 6px; background: #f59e0b; color: #1c1100; font-size: .7rem; font-weight: 800; }
+    .gc-months { position: relative; display: flex; gap: .25rem; overflow-x: auto; margin-top: 1rem; padding: .25rem; }
+    .gc-m { flex: 1 0 44px; max-width: 5rem; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .25rem 0; background: transparent; border: 0; border-radius: 10px; color: #94a3b8; font-size: .75rem; cursor: pointer; }
+    .gc-m:hover { background: rgba(255,255,255,.05); }
+    .gc-m[aria-pressed="true"] { background: rgba(45,212,191,.14); color: #fff; font-weight: 700; }
+    .gc-col { display: flex; align-items: flex-end; width: 1.25rem; height: 4.5rem; border-bottom: 1px solid rgba(255,255,255,.15); }
+    .gc-col > span { width: 100%; border-radius: 4px 4px 0 0; background: #475569; }
+    .gc-m[aria-pressed="true"] .gc-col > span { background: #2dd4bf; }
+    .gc-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .5rem 1.5rem; margin: 1rem 0 .5rem; }
+    .gc-list { list-style: none; margin: 0; padding: 0; }
+    .gc-row { padding: .6rem 0; border-top: 1px solid rgba(255,255,255,.08); }
+    .gc-top { display: flex; align-items: baseline; gap: .75rem; font-size: .875rem; }
+    .gc-n { flex: 1 1 auto; min-width: 0; font-weight: 600; color: #f1f5f9; }
+    .gc-v { white-space: nowrap; font-weight: 700; }
+    .gc-p { flex: 0 0 2.75rem; text-align: right; color: #94a3b8; font-size: .75rem; }
     .btn-aura { background: #2dd4bf; color: #04121f; border: 0; transition: background .2s; }
     .btn-aura:hover { background: #5eead4; }
     .btn-ghost { border: 1px solid rgba(255,255,255,.18); background: rgba(15,23,42,.7); transition: border-color .2s, color .2s; }
@@ -633,6 +647,17 @@
         </div>
         <div id="subs" class="space-y-3"></div>
       </div>
+
+      <div id="gc-sec" class="glass-sexy p-7 lg:col-span-12">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-chart-column text-teal-300" aria-hidden="true"></i> Gastos por categoria</h3>
+        <p class="text-slate-400 text-xs">Transferências entre contas ficam de fora; devoluções abatem os gastos.</p>
+        <p id="gc-empty" class="hidden text-sm text-slate-400 mt-3">Sem gastos para mostrar ainda.</p>
+        <div id="gc-body">
+          <div id="gc-months" class="gc-months" role="group" aria-label="Escolher o mês dos gastos por categoria"></div>
+          <div id="gc-sum" class="gc-sum" aria-live="polite"></div>
+          <ul id="gc-list" class="gc-list"></ul>
+        </div>
+      </div>
     </section>
 
     <section id="env-sec" data-aba="env" class="glass-sexy p-7">
@@ -1022,7 +1047,7 @@
       const net = Object.fromEntries(EXP.map(k => [k, r2(-sum(ts.filter(t => t.cat === k)))]));   // estorno maior que o gasto do mês continua abatendo
       const byCat = Object.fromEntries(EXP.map(k => [k, Math.max(0, net[k])]));
       const rets = ts.filter(t => t.cat === 'return'), ret = sum(rets);   // devolvido: abate o que saiu; não é renda
-      return { income: sum(ts.filter(isIncome)), spent: r2(EXP.reduce((a, k) => a + net[k], 0) - ret), byCat, ret, retN: rets.length };
+      return { income: sum(ts.filter(isIncome)), spent: r2(EXP.reduce((a, k) => a + net[k], 0) - ret), net, byCat, ret, retN: rets.length };
     }
 
     // ---------- EXPLICAÇÃO ----------
@@ -1493,6 +1518,7 @@
 
       renderAcctPanel(d);
       updateChart(d);
+      renderGastos(d);
       renderZelle(d);
       // ---- RESUMO ----
       renderResumo(d);
@@ -1824,6 +1850,62 @@
         cm.map(c => `<tr class="text-slate-200"><td class="py-1 pr-4">${esc(monthLabel(c.m))}</td><td class="py-1 pr-4 font-num">${fmt(c.inc)}</td><td class="py-1 font-num">${fmt(c.out)}</td></tr>`).join('')}</tbody></table>` : '<p class="text-sm text-slate-400">Sem dados ainda.</p>';
       $('sexyChart').setAttribute('aria-label', `Receitas e gastos, últimos ${cm.length} meses`);
     }
+
+    // ---------- GASTOS POR CATEGORIA ----------
+    let gcMonth = null;   // mês escolhido neste bloco (null = o mais recente)
+    function renderGastos(d) {
+      const list = d.months
+        .map(m => ({ m, ts: realTxsIn(m) }))
+        .filter(x => x.ts.length)
+        .slice(-12)
+        .map(x => ({ m: x.m, T: totals(x.ts) }));
+      const empty = !list.some(x => x.T.retN || EXP.some(k => x.T.net[k]));
+      $('gc-empty').classList.toggle('hidden', !empty);
+      $('gc-body').classList.toggle('hidden', empty);
+      if (empty) { ['gc-months', 'gc-sum', 'gc-list'].forEach(id => { $(id).innerHTML = ''; }); return; }
+      const { m: sel, T } = list.find(x => x.m === gcMonth) || list.at(-1);
+      const max = Math.max(1, ...list.map(x => x.T.spent));
+      const strip = $('gc-months'), left = strip.scrollLeft;
+      strip.innerHTML = list.map(x => `<button type="button" class="gc-m" data-gm="${esc(x.m)}" aria-pressed="${x.m === sel}" aria-label="${esc(monthLabel(x.m))}: ${esc(fmt(x.T.spent))} em gastos">
+        <span class="gc-col" aria-hidden="true"><span style="height:${Math.max(0, x.T.spent) / max * 100}%"></span></span>
+        <span aria-hidden="true">${esc(gcShortMonth(x.m))}</span></button>`).join('');
+      strip.scrollLeft = left;
+      showGcMonth();
+      const avg = r2(list.reduce((a, x) => a + x.T.spent, 0) / list.length);
+      $('gc-sum').innerHTML = `<div><p class="text-xs text-slate-400">Gasto em ${esc(monthLabel(sel))}</p><p id="gc-total" class="text-3xl font-extrabold font-num text-white">${esc(fmt(T.spent))}</p></div>
+        <p class="text-xs text-slate-400">Média mensal (${list.length} ${list.length === 1 ? 'mês' : 'meses'}): <span id="gc-avg" class="font-num font-bold text-slate-200">${esc(fmt(avg))}</span></p>`;
+      // mesmas parcelas de totals(): líquido por categoria e, à parte, o que foi devolvido
+      const rows = EXP.filter(k => T.net[k]).map(k => [CATS[k], T.net[k]]);
+      if (T.retN) rows.push([ALL_CATS.return, -T.ret]);
+      rows.sort((a, b) => b[1] - a[1]);
+      const gross = rows.reduce((a, [, v]) => a + Math.max(0, v), 0);   // base dos percentuais: gastos antes dos abatimentos
+      $('gc-list').innerHTML = rows.map(([name, v]) => {
+        const pct = v > 0 ? v / gross * 100 : 0;
+        return `<li class="gc-row"><div class="gc-top"><span class="gc-n">${esc(name)}</span><span class="gc-v font-num ${v < 0 ? 'text-emerald-400' : 'text-white'}">${v < 0 ? '- ' : ''}${esc(fmt(Math.abs(v)))}</span><span class="gc-p font-num">${gcPctLabel(v, pct)}</span></div>
+          ${v > 0 ? `<div class="led-bar-track mt-1" aria-hidden="true"><div class="led-bar-fill" style="width:${pct}%"></div></div>` : ''}</li>`;
+      }).join('') || '<li class="gc-row text-sm text-slate-400">Sem gastos neste mês.</li>';
+    }
+    function gcShortMonth(m) {   // "dez/26"
+      return monthDate(m).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + m.slice(2, 4);
+    }
+    function gcPctLabel(v, pct) {
+      if (v < 0) return 'abate';
+      if (pct < 1) return '<1%';
+      return Math.round(pct) + '%';
+    }
+    function showGcMonth() {   // rola a faixa de meses até o selecionado (só tem efeito com a aba visível)
+      const strip = $('gc-months'), b = strip.querySelector('[aria-pressed="true"]');
+      if (!b || !strip.clientWidth) return;
+      const end = b.offsetLeft + b.offsetWidth - strip.clientWidth;
+      if (strip.scrollLeft < end) strip.scrollLeft = end;
+      else if (strip.scrollLeft > b.offsetLeft) strip.scrollLeft = b.offsetLeft;
+    }
+    if (window.ResizeObserver) new ResizeObserver(showGcMonth).observe($('gc-months'));
+    $('gc-months').addEventListener('click', e => {
+      const b = e.target.closest('[data-gm]'); if (!b) return;
+      gcMonth = b.dataset.gm; renderGastos(derive());
+      $('gc-months').querySelector('[data-gm="' + gcMonth + '"]').focus();
+    });
 
     // ---------- ZELLE ENTRANDO ----------
     const ZELLE_RE = /zelle payment from/i;
