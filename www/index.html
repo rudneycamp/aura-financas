@@ -111,6 +111,7 @@
     .xp h3 { font-size: .875rem; font-weight: 700; color: #e2e8f0; margin-bottom: .25rem; }
     .xp p, .xp li { color: #e2e8f0; font-size: .9375rem; line-height: 1.5; }
     .xp .xp-muted { color: #cbd5e1; font-size: .8125rem; }
+    .pend-chip { display: inline-block; margin-left: .375rem; padding: 0 .375rem; border: 1px solid rgba(203,213,225,.4); border-radius: .375rem; color: #cbd5e1; font-size: .6875rem; font-weight: 500; line-height: 1.1rem; white-space: nowrap; vertical-align: 1px; }
     .xp .xp-sentences p { font-size: 1rem; }
     .xp .xp-cols { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
     @media (min-width: 900px) { .xp .xp-cols { grid-template-columns: 1fr 1fr; } }
@@ -408,6 +409,7 @@
           <h2 id="now-title" class="text-sm text-slate-300">Você tem agora</h2>
           <p id="now-total" class="font-num font-extrabold text-white leading-none tracking-tight text-[clamp(2.5rem,9vw,5.5rem)] my-3 break-words">—</p>
           <p id="now-sub" class="text-sm text-slate-300"></p>
+          <p id="now-bank" class="hidden text-xs text-slate-300 mt-1 break-words" data-testid="now-bank"></p>
           <div id="sync-line" class="flex items-center gap-1 text-xs text-slate-400 mt-1">
             <div id="sync-text" class="min-w-0 flex-1" role="status" aria-live="polite"></div>
             <button type="button" id="sync-btn" data-sync style="min-width:44px;min-height:44px" class="inline-flex items-center justify-center rounded-full text-lg text-slate-200 hover:bg-white/10" aria-label="Atualizar do banco agora" title="Atualizar do banco agora">↻</button>
@@ -423,7 +425,7 @@
           <p id="safe" class="font-num font-extrabold text-white text-3xl my-1 break-words">—</p>
           <p id="safe-note" class="text-sm text-slate-400 break-words"></p>
           <p id="safe-warn" class="hidden text-sm font-bold text-amber-300 mt-1" role="note">Atenção: as assinaturas que faltam passam do saldo.</p>
-          <details id="safe-how" class="text-xs text-slate-400 mt-1"><summary class="cursor-pointer w-fit rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Como é calculado</summary><p class="mt-1">É o que sobra do seu dinheiro total depois de reservar o que já vai ser cobrado este mês. Não é um limite do banco.</p></details>
+          <details id="safe-how" class="text-xs text-slate-400 mt-1"><summary class="cursor-pointer w-fit rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Como é calculado</summary><p class="mt-1">É o que sobra do seu dinheiro total depois de reservar o que já vai ser cobrado este mês. Não é um limite do banco. Compras pendentes contam como gasto: as que o banco já descontou do saldo disponível não são descontadas de novo; só as mais novas que o saldo do banco entram na estimativa. Depósitos pendentes não contam até postarem.</p></details>
         </div>
 
         <div class="sm:col-span-2 flex flex-wrap items-center gap-3">
@@ -845,7 +847,7 @@
     };   // transferência própria vence o aprendizado
 
     // ---------- ESTADO ----------
-    const KEY = 'aura-titanium-v2';
+    const KEY = 'aura-titanium-v2', sfBankKey = 'aura-sf-bal';
     const DEMO_SUBS = [
       { name: 'Netflix 4K HDR', note: 'Vence em 4 dias', amount: 55.90 },
       { name: 'Spotify Duo', note: 'Vence em 12 dias', amount: 34.90 },
@@ -934,7 +936,7 @@
     // par corrente<->poupança: mesmo valor com sinal oposto em até 3 dias, e pelo menos um lado com cara de transferência (SimpleFIN descreve diferente do CSV)
     function pairTransfers(txs) {
       const LOOSE_TR = /transf|xfer|\b(sav|chk)\b|saving|checking/i, ac = t => t.acct || (t.card && t.src === 'boa' ? 'card' : 'checking');
-      const cand = txs.filter(t => ac(t) !== 'card' && t.src !== 'manual' && !t.catMan);
+      const cand = txs.filter(t => ac(t) !== 'card' && t.src !== 'manual' && !t.catMan && !t.pend);
       const day = t => Date.parse(t.date + 'T00:00:00Z'), used = new Set();
       for (const t of cand) {
         if (used.has(t) || t.amount === 0) continue;
@@ -942,8 +944,26 @@
         if (u) { used.add(t); used.add(u); t.cat = 'transfer'; u.cat = 'transfer'; }
       }
     }
-    const inBalance = t => acctOf(t) === 'checking';                       // compras do CSV do cartão não mexem no saldo da conta corrente
-    const acctSum = a => sum(state.txs.filter(t => acctOf(t) === a));
+    // ---------- PENDENTES ----------
+    // Lançamento provisório do banco (SimpleFIN pending=1): { pend:true, src:'sf', pid:'pend:<id do banco>', pts:<ms do banco ou 0> }. Campo opcional.
+    // REGRA DO SALDO (sem dupla contagem): saldo do app = base + soma das POSTADAS. A base vem do saldo DISPONÍVEL do banco (sfUseAvail), que já
+    // desconta as pendentes que o banco conhece. Por isso pendentes NUNCA entram em base/acctSum/endBal/conferência. O saldo ESTIMADO soma só as
+    // SAÍDAS pendentes com hora (pts) posterior ao balance-date da conta (aura-sf-bal): as mais antigas já estão no disponível; sem hora (pts 0) = já refletida.
+    // Entradas pendentes não entram no saldo nem na renda: aparecem à parte como 'a receber'. Assinaturas, vencimentos e pares de transferência só olham postadas.
+    const posted = t => !t.pend;
+    const postedTxs = () => state.txs.filter(posted);
+    const bankTs = k => { try { const b = (JSON.parse(localStorage.getItem(sfBankKey)) || {})[k]; return b && b.ts || 0; } catch (e) { return 0; } };
+    function pendSummary() {
+      const P = state.txs.filter(t => t.pend), adj = { checking: 0, savings: 0 }, ts = { checking: bankTs('checking'), savings: bankTs('savings') };
+      let out = 0, inn = 0, outN = 0;
+      for (const t of P) {
+        if (t.amount < 0) { out -= t.amount; outN++; const a = acctOf(t); if (adj[a] !== undefined && (!ts[a] || (t.pts || 0) > ts[a])) adj[a] += t.amount; } else inn += t.amount;
+      }
+      return { n: P.length, out: r2(out), outN, inn: r2(inn), adj, ts: Math.max(ts.checking, ts.savings) };
+    }
+    const pendChip = t => t.pend ? ' <span class="pend-chip" title="Ainda não postado pelo banco">pendente</span>' : '';
+    const inBalance = t => acctOf(t) === 'checking' && posted(t);                       // compras do CSV do cartão não mexem no saldo da conta corrente
+    const acctSum = a => sum(postedTxs().filter(t => acctOf(t) === a));
     const realTxsIn = m => state.txs.filter(t => monthOf(t) === m && isReal(t));
     const SUB_BRANDS = /anthropic|claude\.ai|openai|chatgpt|netflix|spotify|hulu|disney|hbo|max\.com|youtube|apple\.com\/bill|itunes|icloud|google one|google storage|amazon prime|prime video|audible|peacock|paramount|adobe|dropbox|microsoft 365|msft|office 365|github|cursor|midjourney|perplexity|canva|notion|zoom|duolingo|planet fitness|sirius|nytimes|1password|lastpass|grammarly|openrouter/i;   // marcas de assinatura conhecidas: bastam 2 cobranças
     const subKey = d => { const m = d.match(SUB_BRANDS); return m ? 'brand:' + m[0].toLowerCase() : d.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18); };
@@ -955,14 +975,14 @@
     function detectSubs(curMonth) {
       const g = Object.create(null);   // sem protótipo: descrições como 'constructor' não podem colidir
       for (const t of state.txs) {
-        if (t.amount >= 0 || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
+        if (t.amount >= 0 || t.pend || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
         const k = subKey(t.desc);
         if (!k) continue;
         const e = g[k] || (g[k] = { months: new Set(), last: t, brand: k.startsWith('brand:') });
         e.months.add(monthOf(t)); (e.amts || (e.amts = [])).push(-t.amount);
         if (t.date >= e.last.date) e.last = t;
       }
-      const newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      const newest = postedTxs().reduce((m, t) => t.date > m ? t.date : m, '');
       const stable = e => { const la = -e.last.amount; return e.amts.every(a => Math.abs(a - la) <= .1 * la); };
       const recent = e => (Date.parse(newest) - Date.parse(e.last.date)) / 864e5 <= 45;
       return Object.values(g).filter(e => e.months.size >= (e.brand ? 2 : 3) && recent(e) && stable(e))
@@ -996,8 +1016,8 @@
       return [k, kind, nome];
     }
     function detectDues(todayIso) {
-      const txs = state.txs.filter(t => t.amount < 0 && isReal(t));
-      const newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      const txs = state.txs.filter(t => t.amount < 0 && isReal(t) && !t.pend);
+      const newest = postedTxs().reduce((m, t) => t.date > m ? t.date : m, '');
       const thisM = todayIso.slice(0, 7), prevM = isoDate(new Date(+todayIso.slice(0, 4), +todayIso.slice(5, 7) - 2, 1)).slice(0, 7);
       const groups = Object.create(null);
       for (const t of txs) { const id = dueIdentity(t); if (id) (groups[id[0]] || (groups[id[0]] = { id, ts: [] })).ts.push(t); }
@@ -1042,8 +1062,9 @@
       return out.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
     }
 
-    const isIncome = t => t.amount > 0 && t.cat !== 'return' && !EXP.includes(t.cat);
+    const isIncome = t => t.amount > 0 && !t.pend && t.cat !== 'return' && !EXP.includes(t.cat);
     function totals(ts) {
+      ts = ts.filter(t => !(t.pend && t.amount > 0));   // entrada pendente (depósito/estorno): não é renda nem abate gasto até postar
       const net = Object.fromEntries(EXP.map(k => [k, r2(-sum(ts.filter(t => t.cat === k)))]));   // estorno maior que o gasto do mês continua abatendo
       const byCat = Object.fromEntries(EXP.map(k => [k, Math.max(0, net[k])]));
       const rets = ts.filter(t => t.cat === 'return'), ret = sum(rets);   // devolvido: abate o que saiu; não é renda
@@ -1170,7 +1191,7 @@
       const prev = months.filter(x => x < m).pop() || null;
       const list = listFor(m), T = totals(list), P = prev ? totals(listFor(prev)) : null;
       const income = T.income, spent = T.spent, net = r2(income - spent);
-      const tr = state.txs.filter(t => monthOf(t) === m && t.cat === 'transfer' && acctOk(t));
+      const tr = state.txs.filter(t => monthOf(t) === m && t.cat === 'transfer' && acctOk(t) && !t.pend);
       const transfersIn = r2(sum(tr.filter(t => t.amount > 0)));
       const newest = state.txs.reduce((x, t) => t.date > x ? t.date : x, '');
       const [y, mo] = m.split('-').map(Number), dim = new Date(y, mo, 0).getDate();
@@ -1307,7 +1328,7 @@
       const cardUsed = outflow(inM.filter(t => t.card));
       const subs = state.demo ? DEMO_SUBS.map(s => ({ ...s, paid: false })) : detectSubs(latest);
       const subsDue = r2(subs.filter(s => !s.paid).reduce((a, s) => a + s.amount, 0));
-      const balance = r2(state.base + sum(state.txs.filter(inBalance)));
+      const balance = r2(state.base + sum(state.txs.filter(inBalance)));   // só postadas (ver PENDENTES)
       const chartMonths = months.slice(-12).map(m => ({ m, inc: monthTotals[m].income, out: monthTotals[m].spent }));
       const inCur = a => state.txs.filter(t => acctOf(t) === a && monthOf(t) === cur);
       const savBal = state.sav.hasBalance ? r2(state.sav.base + acctSum('savings')) : null;
@@ -1315,14 +1336,14 @@
         checkingBal: state.hasBalance ? balance : null,
         checkingOut: outflow(inCur('checking')),
         savingsBal: savBal,
-        savingsIn: sum(inCur('savings').filter(t => t.amount > 0 && t.cat !== 'return')),
+        savingsIn: sum(inCur('savings').filter(t => t.amount > 0 && !t.pend && t.cat !== 'return')),
         savingsOut: outflow(inCur('savings'))
       };
       const firstOf = a => state.txs.reduce((m, t) => acctOf(t) === a && (!m || monthOf(t) < m) ? monthOf(t) : m, '');
       const firstMonth = { checking: firstOf('checking'), savings: firstOf('savings') };
       const endBal = (a, m) => {
         if (!firstMonth[a] || m < firstMonth[a]) return null;   // antes do primeiro lançamento da conta não há saldo conhecido
-        return r2((a === 'savings' ? state.sav.base : state.base) + sum(state.txs.filter(t => acctOf(t) === a && monthOf(t) <= m)));
+        return r2((a === 'savings' ? state.sav.base : state.base) + sum(postedTxs().filter(t => acctOf(t) === a && monthOf(t) <= m)));
       };
       const monthRows = months.map(m => {
         const T = monthTotals[m], net = r2(T.income - T.spent);
@@ -1330,7 +1351,9 @@
         return { m, inc: T.income, out: T.spent, net, rate: T.income > 0 ? net / T.income * 100 : null, chk, sav, total: knownTotal(chk, sav) };
       }).reverse();
       const nowTotal = knownTotal(accts.checkingBal, accts.savingsBal);
-      return { cur, latest, months, monthRows, nowTotal, income, spent, byCat, ret, retN, cardUsed, subs, subsDue, balance, chartMonths, accts };
+      const pend = pendSummary(), estAdj = r2((accts.checkingBal !== null ? pend.adj.checking : 0) + (accts.savingsBal !== null ? pend.adj.savings : 0));
+      const estTotal = nowTotal === null ? null : r2(nowTotal + estAdj);   // saldo do banco + saídas pendentes ainda não refletidas nele
+      return { cur, latest, months, monthRows, nowTotal, pend, estAdj, estTotal, income, spent, byCat, ret, retN, cardUsed, subs, subsDue, balance, chartMonths, accts };
     }
 
     // ---------- RENDER ----------
@@ -1353,7 +1376,7 @@
     const catSelect = t => `<select data-cat="${t.id}" class="field" aria-label="Categoria de ${esc(cleanDesc(t.desc) || t.desc)}">${Object.entries(ALL_CATS).map(([c, l]) => `<option value="${c}" ${c === t.cat ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     function envLine(t) {   // uma transação do envelope (mesmos dados de 'Últimas operações')
       const name = cleanDesc(t.desc) || t.desc, ref = t.amount > 0;
-      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref && t.cat !== 'return' ? ' (estorno)' : ''}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
+      return `<li class="env-line"><div class="env-top"><span class="env-d">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="env-n" title="${esc(t.desc)}">${esc(name)}${ref && t.cat !== 'return' ? ' (estorno)' : ''}${pendChip(t)}</span><span class="env-v font-num ${ref ? 'text-emerald-400' : 'text-rose-400'}">${ref ? '+ ' : ''}${esc(fmt(Math.abs(t.amount)))}</span></div>
         <div class="env-sub"><span>${acctOf(t) === 'savings' ? 'Poupança' : acctOf(t) === 'card' ? 'Cartão' : 'Corrente'}</span>${catSelect(t)}</div></li>`;
     }
     function envDetail(k, d) {   // mesmas regras do envelope (totals): transações reais do mês em análise, as duas contas
@@ -1388,14 +1411,14 @@
       // Parcelas (#parc) ficam de fora de propósito: o painel só mostra parcelas JÁ cobradas, não há previsão confiável das futuras.
       const sw = $('safe-warn');
       if (d.nowTotal !== null) {
-        const due = d.subs.filter(x => !x.paid), free = r2(d.nowTotal - d.subsDue);
+        const due = d.subs.filter(x => !x.paid), free = r2(d.estTotal - d.subsDue);   // estimado: já desconta pendentes que o banco ainda não refletiu
         const hasC = d.accts.checkingBal !== null, hasS = d.accts.savingsBal !== null;
         const bal = hasC && hasS ? `Corrente ${fmt(d.accts.checkingBal)} + Poupança ${fmt(d.accts.savingsBal)} = ${fmt(d.nowTotal)}.`
           : `${hasC ? 'Corrente' : 'Poupança'} ${fmt(d.nowTotal)} (falta importar ${hasC ? 'a poupança' : 'a conta corrente'}).`;
         const names = due.slice(0, 3).map(x => `${subName(x.name)} ${fmt(x.amount)}`).join(', ') + (due.length > 3 ? ` e mais ${due.length - 3}` : '');
         $('safe').textContent = fmt(free);
         $('safe').className = 'font-num font-extrabold text-3xl my-1 break-words ' + (free < 0 ? 'text-amber-300' : 'text-white');
-        $('safe-note').textContent = bal + (due.length ? ` Menos ${fmt(d.subsDue)} de assinaturas que ainda vão ser cobradas este mês (${names}).` : ' Nenhuma assinatura por vencer este mês.');
+        $('safe-note').textContent = bal + (d.estAdj ? ` Menos ${fmt(-d.estAdj)} de compras pendentes ainda não refletidas no saldo do banco.` : '') + (due.length ? ` Menos ${fmt(d.subsDue)} de assinaturas que ainda vão ser cobradas este mês (${names}).` : ' Nenhuma assinatura por vencer este mês.');
         sw.classList.toggle('hidden', !(free < 0));
       } else {
         $('safe').textContent = '—';
@@ -1407,7 +1430,8 @@
       const net = r2(d.income - d.spent);
       $('net').textContent = (net >= 0 ? '+' : '-') + ' ' + fmt(Math.abs(net));
       $('net').className = 'text-2xl font-black font-num mt-3 ' + (net >= 0 ? 'text-emerald-400' : 'text-rose-400');
-      $('net-sub').textContent = `Entrou ${fmt(d.income)} · saiu ${fmt(d.spent)}`;
+      const pm = state.txs.filter(t => t.pend && monthOf(t) === d.cur), pmOut = pm.filter(t => t.amount < 0).length, pmIn = r2(sum(pm.filter(t => t.amount > 0)));
+      $('net-sub').textContent = `Entrou ${fmt(d.income)} · saiu ${fmt(d.spent)}` + (pmOut ? ` (inclui ${pmOut} ${pmOut === 1 ? 'pendente' : 'pendentes'})` : '') + (pmIn > 0 ? ` · a receber ${fmt(pmIn)}` : '');
 
       if (d.income > 0) {
         const rate = Math.round(net / d.income * 1000) / 10 + 0;
@@ -1474,7 +1498,7 @@
       $('history-empty').style.display = recent.length ? 'none' : 'block';
       $('history').innerHTML = recent.map(t => `
         <li class="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
-          <div class="min-w-0"><p class="text-slate-100 truncate" title="${esc(t.desc)}" data-orig="${esc(t.desc)}">${esc(cleanDesc(t.desc))}</p><p class="text-xs text-slate-400">${t.date.split('-').reverse().join('/')}${t.src === 'boa' ? ' · BofA' : ''} · ${ACCT[acctOf(t)]}${t.cat === 'transfer' ? ' · <span title="Dinheiro entre as suas contas: não entra em renda, gasto nem gráficos">não conta como renda nem gasto</span>' : ''}</p></div>
+          <div class="min-w-0"><p class="text-slate-100 truncate" title="${esc(t.desc)}" data-orig="${esc(t.desc)}">${esc(cleanDesc(t.desc))}${pendChip(t)}</p><p class="text-xs text-slate-400">${t.date.split('-').reverse().join('/')}${t.src === 'boa' ? ' · BofA' : ''} · ${ACCT[acctOf(t)]}${t.cat === 'transfer' ? ' · <span title="Dinheiro entre as suas contas: não entra em renda, gasto nem gráficos">não conta como renda nem gasto</span>' : ''}</p></div>
           <div class="flex items-center gap-3 shrink-0">
             <select data-cat="${t.id}" class="field !py-1 !px-2 !w-auto text-xs" style="max-width:8.5rem;text-overflow:ellipsis" aria-label="Categoria de ${esc(t.desc)}">
               ${Object.entries(ALL_CATS).map(([k, l]) => `<option value="${k}" ${k === t.cat ? 'selected' : ''}>${l}</option>`).join('')}
@@ -1493,6 +1517,10 @@
         : hasC && hasS ? `Conta corrente ${fmt(d.accts.checkingBal)} · Poupança ${fmt(d.accts.savingsBal)}`
         : `Só ${hasC ? 'a conta corrente' : 'a poupança'} por enquanto: importe ${hasC ? 'a poupança' : 'a conta corrente'} para somar as duas.`;
 
+      const nb = $('now-bank'), bts = d.pend.ts, dmy = new Date(bts), hasBal = d.nowTotal !== null;
+      nb.innerHTML = hasBal && bts ? `<span style="display:block">Saldo do banco (às ${sfHM(bts)} de ${pad(dmy.getDate())}/${pad(dmy.getMonth() + 1)}): <span class="font-num">${fmt(d.nowTotal)}</span></span>`
+        + (d.estAdj ? `<span style="display:block">+ pendentes ainda não refletidas: <span class="font-num">−${fmt(-d.estAdj)}</span> → saldo estimado <span class="font-num font-bold text-white">${fmt(d.estTotal)}</span></span>` : '') : '';
+      nb.classList.toggle('hidden', !nb.innerHTML);
       $('month-select').innerHTML = d.months.slice().reverse().map(m => `<option value="${m}" ${m === d.cur ? 'selected' : ''}>${esc(monthLabel(m))}${m === d.latest ? ' (mais recente)' : ''}</option>`).join('') || `<option>${esc(monthLabel(d.cur))}</option>`;
       $('month-table').querySelector('tbody').innerHTML = d.monthRows.length ? d.monthRows.map(r => {
         const money = v => v === null ? '—' : fmt(v);
@@ -1527,6 +1555,7 @@
       renderParcelas(d, empty);
       renderVenc(empty);
       renderResumoRapido(d, empty);
+      syncLine();   // contagem de pendentes na linha de status
     }
 
     // ---------- CONTAS FIXAS MANUAIS E AVISO ANTECIPADO ----------
@@ -1779,13 +1808,13 @@
       const balOf = r => a === 'checking' ? r.chk : a === 'savings' ? r.sav : null;
       const money = v => v === null ? '—' : fmt(v);
       const body = rowsM.map(r => {
-        const m = inM(r.m), inn = sum(m.filter(t => t.amount > 0)), out = -sum(m.filter(t => t.amount < 0)), on = r.m === sel;
+        const m = inM(r.m), inn = sum(m.filter(t => t.amount > 0 && !t.pend)), out = -sum(m.filter(t => t.amount < 0)), on = r.m === sel;
         return `<tr class="${on ? 'is-sel' : ''} border-t border-white/10"><th scope="row" class="py-2 pr-3 font-semibold text-left"><button data-amonth="${esc(r.m)}" ${on ? 'aria-current="true"' : ''} class="capitalize hover:text-teal-300">${esc(monthLabel(r.m))}</button></th>
           <td class="py-2 px-3 text-right font-num text-emerald-300">${money(r2(inn))}</td><td class="py-2 px-3 text-right font-num text-rose-300">${money(r2(out))}</td>
           ${a === 'card' ? '' : `<td class="py-2 pl-3 text-right font-num font-bold text-white">${money(balOf(r))}</td>`}</tr>`;
       }).join('');
       const list = inM(sel).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id).slice(0, 300).map(t =>
-        `<li class="flex justify-between gap-3 py-2 border-t border-white/10 text-sm"><span class="min-w-0"><span class="text-slate-400 font-num">${esc(t.date.slice(8) + '/' + t.date.slice(5, 7))}</span> <span class="text-slate-100">${esc(t.desc)}</span></span>
+        `<li class="flex justify-between gap-3 py-2 border-t border-white/10 text-sm"><span class="min-w-0"><span class="text-slate-400 font-num">${esc(t.date.slice(8) + '/' + t.date.slice(5, 7))}</span> <span class="text-slate-100">${esc(t.desc)}</span>${pendChip(t)}</span>
          <span class="font-num whitespace-nowrap ${t.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}">${fmt(t.amount)}</span></li>`).join('');
       box.innerHTML = `<p class="text-xs text-slate-400 font-semibold">${a === 'card' ? 'Cartão de crédito: sem saldo próprio, só compras e pagamentos' : 'Saldo agora em ' + esc(ACCT[a].toLowerCase())}</p>
         ${a === 'card' ? '' : `<p class="text-4xl font-extrabold font-num text-white mt-1">${money(bal)}</p>`}
@@ -1919,7 +1948,7 @@
     };
     const dmy = iso => iso.slice(8) + '/' + iso.slice(5, 7);
     const zelleCount = n => n === 1 ? '1 pagamento' : n + ' pagamentos';
-    const isZelleIn = t => t.amount > 0 && t.cat !== 'transfer' && ZELLE_RE.test(t.desc || '') && !/online banking transfer/i.test(t.desc);
+    const isZelleIn = t => t.amount > 0 && !t.pend && t.cat !== 'transfer' && ZELLE_RE.test(t.desc || '') && !/online banking transfer/i.test(t.desc);
     function byNewest(a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return b.id - a.id;
@@ -2044,7 +2073,7 @@
     const csvMeses = d => [['Mês', 'Entrou', 'Saiu', 'Resultado', 'Sobrou (%)', 'Corrente (fim)', 'Poupança (fim)', 'Total (fim)']]
       .concat(d.monthRows.map(r => [r.m, r.inc, r.out, r.net, r.rate === null ? null : Math.round(r.rate * 10) / 10, r.chk, r.sav, r.total]));
     const csvConta = (a, m) => [['Data', 'Descrição', 'Categoria', 'Valor']]
-      .concat(state.txs.filter(t => acctOf(t) === a && monthOf(t) === m).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)
+      .concat(state.txs.filter(t => acctOf(t) === a && monthOf(t) === m && !t.pend).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id)
         .map(t => [t.date, t.desc, plain(ALL_CATS[t.cat]), t.amount]));
     document.addEventListener('click', e => {
       if (e.target.closest('#btn-csv-months')) baixarCsv(csvMeses(derive()), 'aura-mes-a-mes.csv');
@@ -2317,7 +2346,7 @@
       const ledger = acct === 'savings' ? 'savings' : 'checking';       // o cartão não tem saldo próprio
       const L = ledger === 'savings' ? state.sav : state;
       let anchorDate = '';   // manuais com data <= data do saldo já estão nele: não podem distorcer a base
-      const ledgerBank = () => sum(state.txs.filter(t => acctOf(t) === ledger && (t.src !== 'manual' || (anchorDate && t.date <= anchorDate))));
+      const ledgerBank = () => sum(postedTxs().filter(t => acctOf(t) === ledger && (t.src !== 'manual' || (anchorDate && t.date <= anchorDate))));
       const have = {}, inFile = {}, addedTxs = [], imp = (state.impSeq || 0) + 1;
       for (const t of state.txs) if (t.src === 'boa') { const k = `${acctOf(t)}|${txKey(t)}`; have[k] = (have[k] || 0) + 1; }
       for (const t of res.txs) {
@@ -2350,7 +2379,7 @@
       if (!isFinite(v)) { toast('Digite o saldo como 1234.56'); return; }
       if (state.demo) { toast('Importe um extrato antes de corrigir o saldo'); return; }
       const L = acct === 'savings' ? state.sav : state;
-      L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct)));
+      L.base = r2(v - acctSum(acct));
       L.hasBalance = true; L.balDate = isoDate(new Date()); L.fixed = true;
       save(); render(); toast(`Saldo de ${ACCT[acct]} ajustado para ${fmt(v)}`);
     }
@@ -2442,9 +2471,9 @@
 
     function priceHikes() {
       if (state.demo) return [];   // as assinaturas da demonstração são exemplos fixos
-      const g = Object.create(null), newest = state.txs.reduce((m, t) => t.date > m ? t.date : m, '');
+      const g = Object.create(null), newest = postedTxs().reduce((m, t) => t.date > m ? t.date : m, '');
       for (const t of state.txs) {
-        if (t.amount >= 0 || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
+        if (t.amount >= 0 || t.pend || !isReal(t) || !SUBCATS.includes(t.cat)) continue;
         const k = t.desc.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 18); if (!k) continue;
         (g[k] || (g[k] = [])).push(t);
       }
@@ -2554,7 +2583,7 @@
     // SimpleFIN: ~24 requisições por 24 h por token. Contamos REQUISIÇÕES (não consultas), numa janela móvel de 24 h:
     // automático para em SF_REQ_AUTO (sobra folga para o ↻), o ↻ vai até SF_REQ_HARD (margem de 2 sobre 24).
     const SF_OPEN = 1800e3, SF_REQ_AUTO = 16, SF_REQ_HARD = 22, SF_FETCH_MS = 25e3, sfDayKey = 'aura-sf-day', sfNoteKey = 'aura-sf-note';
-    const sfBankKey = 'aura-sf-bal', sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
+    const sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
     let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0, sfErr = null;
     const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
@@ -2650,7 +2679,7 @@
     // o banco mostra em destaque o saldo DISPONÍVEL (já com depósitos liberados e compras pendentes): o app passa a usar esse número
     function sfUseAvail(acct, v) {
       const L = acct === 'savings' ? state.sav : state;
-      L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct))); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
+      L.base = r2(v - acctSum(acct)); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
       save(); render();
     }
     function sfLastLabel() { syncLine(); const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · confere a cada 30 min' : '') : ''; }
@@ -2675,6 +2704,44 @@
       sfFailWith('bank', 'Banco indisponível agora.', 18e5);
     }
     const sfNoNet = () => sfFailWith('net', navigator.onLine === false ? 'Sem internet.' : 'Sem conexão com o servidor.', 3e5);
+    // ---------- PENDENTES do SimpleFIN ----------
+    // O servidor pede pending=1: as pendentes chegam em accounts[].transactions[] com pending:true (o sfCsv as ignora; elas nunca entram no extrato importado).
+    // data: transacted_at, senão posted (0/futuro = desconhecido), senão hoje. pts = hora em ms só quando o banco informou (0 = desconhecida).
+    function sfPendList(a, acct) {
+      const seen = {}, now = Date.now();
+      return (a.transactions || []).filter(t => t && t.pending).map(t => {
+        const amount = r2(parseFloat(t.amount)), desc = String(t.description || t.payee || 'Sem descrição');
+        const sec = [t.transacted_at, t.posted].map(Number).find(v => v > 0 && v * 1000 <= now + 864e5), pts = sec ? sec * 1000 : 0;
+        let pid = 'pend:' + (t.id != null && t.id !== '' ? t.id : `${a.id}|${desc}|${amount}`);
+        if (seen[pid]) pid += '#' + seen[pid]; seen[pid] = (seen[pid] || 0) + 1;
+        return { pid, acct, amount, desc, pts, date: isoDate(pts ? new Date(pts) : new Date()) };
+      }).filter(p => isFinite(p.amount) && p.amount !== 0);
+    }
+    const PEND_STOP = /^(pos|purchase|debit|card|checkcard|visa|the|pending|ach|online|payment|withdrawal)$/;
+    const pendWords = s => new Set(((cleanDesc(s) || s).toLowerCase().match(/[a-z]{3,}/g) || []).filter(w => !PEND_STOP.test(w)));
+    const pendMatch = (p, t) => {   // mesma conta, valor igual, data em ±5 dias e mesma descrição/comerciante (sem palavras para comparar: só valor e data)
+      if (acctOf(p) !== acctOf(t) || Math.abs(p.amount - t.amount) > .004 || Math.abs(dayDiff(p.date, t.date)) > 5) return false;
+      const a = pendWords(p.desc), b = pendWords(t.desc);
+      return !a.size || !b.size || [...a].some(w => b.has(w));
+    };
+    // a cada consulta as pendentes anteriores são SUBSTITUÍDAS pelas atuais (a que sumiu foi postada ou cancelada). fresh = postadas novas desta consulta.
+    // Pendente que casa com uma postada nova não é recriada (sem duplicar) e passa a categoria escolhida à mão para a postada.
+    function sfReconcilePend(lists, fresh) {
+      const old = state.txs.filter(t => t.pend), oldBy = new Map(old.map(t => [t.pid, t])), cur = lists.flat(), curIds = new Set(cur.map(p => p.pid)), used = new Set();
+      const twin = (p, later) => fresh.find(t => !used.has(t) && pendMatch(p, t) && (!later || t.date >= addDays(p.date, -1)));
+      const inherit = (o, t) => { used.add(t); if (o.catMan && !t.catMan) { t.cat = o.cat; t.catMan = true; } };
+      for (const o of old) if (!curIds.has(o.pid)) { const t = twin(o); if (t) inherit(o, t); }
+      const next = [];
+      for (const p of cur) {
+        const o = oldBy.get(p.pid), t = twin(p, true);   // ainda listada mas já com gêmea postada (posted não pode ser mais antiga que a pendente)
+        if (t) { inherit(o || {}, t); continue; }
+        const nt = { id: o ? o.id : state.nextId++, date: p.date, desc: p.desc, amount: p.amount, cat: categorize2(p.desc, p.amount), card: false, src: 'sf', acct: p.acct, pend: true, pid: p.pid, pts: p.pts };
+        if (o && o.catMan) { nt.cat = o.cat; nt.catMan = true; }
+        next.push(nt);
+      }
+      state.txs = state.txs.filter(t => !t.pend).concat(next);
+      save(); render();
+    }
     // auto=true: janela curta (14 dias) e só até SF_REQ_AUTO; short=true (↻ da linha de status): mesma janela, força a consulta (só o teto SF_REQ_HARD vale)
     async function sfRun(auto, short) {
       if (sfBusy) return;
@@ -2693,11 +2760,12 @@
         sfAccounts = r.data.accounts || []; sfRenderMap();
         const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
         if (!chosen.length) { sfFailWith('map', `Encontrei ${sfAccounts.length} conta(s). Escolha qual é a corrente e qual é a poupança no quadro Banco.`); return; }
-        const notes = []; let added = 0;
+        const notes = [], fresh = []; let added = 0;
         for (const a of chosen) {
           const seq = state.impSeq || 0;
           importText(sfCsv(a), m[a.id]);   // a 1ª importação troca os dados de demonstração: por isso conta pelo lote (imp), não pelo tamanho da lista
           const n = (state.impSeq || 0) !== seq ? state.txs.filter(t => t.imp === state.impSeq).length : 0;
+          if (n) fresh.push(...state.txs.filter(t => t.imp === state.impSeq));
           const av = parseFloat(a['available-balance']); if (isFinite(av)) sfUseAvail(m[a.id], av);
           added += n;
           notes.push(`${ACCT[m[a.id]]}: +${n} lançamentos, saldo ${a.balance}`);
@@ -2709,6 +2777,7 @@
           bb[k] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts, tx: tx || null };
         }
         lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
+        sfReconcilePend(chosen.map(a => sfPendList(a, m[a.id])), fresh);   // depois do balance-date novo: o estimado já nasce certo
         lsSet(sfLastKey, String(Date.now())); lsSet(sfNoteKey, added ? `${added} ${added === 1 ? 'nova transação' : 'novas transações'}` : 'Sem novidades do banco');
         lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
@@ -2776,6 +2845,7 @@
         else if (lsGet(sfAutoKey) !== '0' && sfReqUsed() + 1 > SF_REQ_AUTO) h += L(`Consulta automática pausada até ${sfHM(sfFreeAt())} (limite diário). O ↻ continua valendo.`);
       }
       const bi = !sfBusy && sfRef && sfBankInfo(); if (bi) h += L(esc(bi));
+      const pd = !sfBusy && pendSummary(); if (pd && pd.n) h += L(esc(`${pd.n} ${pd.n === 1 ? 'pendente' : 'pendentes'} · ${fmt(pd.out)}` + (pd.inn > 0 ? ` · a receber ${fmt(pd.inn)}` : '')));
       el.innerHTML = h;
       btn.disabled = sfBusy; btn.classList.toggle('animate-pulse', sfBusy);
       const lb = sfErr && !open ? 'Tentar de novo' : 'Atualizar do banco agora'; btn.setAttribute('aria-label', lb); btn.title = lb;
