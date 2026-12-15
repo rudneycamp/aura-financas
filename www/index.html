@@ -409,12 +409,12 @@
           <p id="now-total" class="font-num font-extrabold text-white leading-none tracking-tight text-[clamp(2.5rem,9vw,5.5rem)] my-3 break-words">—</p>
           <p id="now-sub" class="text-sm text-slate-300"></p>
           <div id="sync-line" class="flex items-center gap-1 text-xs text-slate-400 mt-1">
-            <span id="sync-text" class="min-w-0" role="status" aria-live="polite"></span>
-            <button type="button" id="sync-btn" data-sync style="min-width:44px;min-height:44px" class="inline-flex items-center justify-center rounded-full text-lg text-slate-200 hover:bg-white/10" aria-label="Atualizar do banco agora">↻</button>
+            <div id="sync-text" class="min-w-0 flex-1" role="status" aria-live="polite"></div>
+            <button type="button" id="sync-btn" data-sync style="min-width:44px;min-height:44px" class="inline-flex items-center justify-center rounded-full text-lg text-slate-200 hover:bg-white/10" aria-label="Atualizar do banco agora" title="Atualizar do banco agora">↻</button>
           </div>
           <details id="sync-how" class="text-xs text-slate-400 -mt-2">
             <summary class="cursor-pointer min-h-[32px] inline-flex items-center">Como funciona a atualização</summary>
-            <p class="mt-1">O banco repassa os dados de tempos em tempos; não é tempo real. O app atualiza ao abrir (se já passaram 30 minutos), a cada 2 horas enquanto fica aberto e, quando você quiser, pelo botão ↻.</p>
+            <p class="mt-1">O banco repassa os dados de tempos em tempos; não é tempo real. Com o app aberto, ele consulta o banco a cada 30 minutos e também ao voltar para a tela. “Verificado” é quando o app consultou; “Dado do banco” é o que o banco já repassou. Se o banco ainda não repassou, o saldo não muda. O botão ↻ consulta na hora.</p>
           </details>
         </div>
 
@@ -583,7 +583,7 @@
             <button id="sf-sync" class="btn-aura px-4 py-2 rounded-xl text-sm font-extrabold min-h-[44px]">Atualizar do banco</button>
             <button id="sf-out" class="btn-ghost px-3 py-2 rounded-xl text-sm text-slate-300 min-h-[44px]">Sair</button>
           </div>
-          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 2 horas (com esta página aberta)</label>
+          <label class="flex items-center gap-2 text-sm text-slate-100 min-h-[44px]"><input id="sf-auto" type="checkbox" class="w-5 h-5" checked> Atualizar sozinho a cada 30 minutos (com esta página aberta)</label>
           <p id="sf-last" class="text-xs text-slate-300"></p>
           <details class="rounded-xl border border-white/10 px-3 py-2">
             <summary class="text-sm text-slate-200 cursor-pointer min-h-[44px] flex items-center">Trocar a senha do login</summary>
@@ -2551,9 +2551,11 @@
 
     // ---- SIMPLEFIN ----
     const SF = { url: 'https://qmdkjfbklnsbblghupjb.supabase.co', key: 'sb_publishable_pcQ8gZ-yywTMUZ_cGI3hKA_oUlQ-vau' };
-    const SF_EVERY = 7200e3, SF_OPEN = 1800e3, SF_DAY_MAX = 18, sfDayKey = 'aura-sf-day';
+    // SimpleFIN: ~24 requisições por 24 h por token. Contamos REQUISIÇÕES (não consultas), numa janela móvel de 24 h:
+    // automático para em SF_REQ_AUTO (sobra folga para o ↻), o ↻ vai até SF_REQ_HARD (margem de 2 sobre 24).
+    const SF_OPEN = 1800e3, SF_REQ_AUTO = 16, SF_REQ_HARD = 22, SF_FETCH_MS = 25e3, sfDayKey = 'aura-sf-day', sfNoteKey = 'aura-sf-note';
     const sfBankKey = 'aura-sf-bal', sfSessKey = 'aura-sf-sess', sfLastKey = 'aura-sf-last', sfAutoKey = 'aura-sf-auto', sfConnKey = 'aura-sf-conn', sfMapKey = 'aura-sf-map';
-    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0, sfNetPause = 0, sfFail = false;
+    let sfSess = null, sfAccounts = [], sfRef = null, sfExp = 0, sfBusy = false, sfPause = 0, sfErr = null;
     const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
     const sfLoadMap = () => { try { return JSON.parse(lsGet(sfMapKey)) || {}; } catch (e) { return {}; } };
@@ -2564,8 +2566,12 @@
     async function sfPost(path, body, auth, method = 'POST') {
       const headers = { apikey: SF.key, 'Content-Type': 'application/json' };
       if (auth) headers.Authorization = 'Bearer ' + sfSess;
-      const r = await fetch(`${SF.url}/${path}`, { method, headers, body: JSON.stringify(body) });
-      return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+      // sem timeout, uma conexão presa no celular deixava sfBusy preso e travava todas as consultas seguintes
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), SF_FETCH_MS);
+      try {
+        const r = await fetch(`${SF.url}/${path}`, { method, headers, body: JSON.stringify(body), signal: ac.signal });
+        return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+      } finally { clearTimeout(to); }
     }
     const sfAuth = (path, body) => sfPost('auth/v1/' + path, body, false);
     const sfCall = body => sfPost('functions/v1/simplefin', body, true);
@@ -2582,7 +2588,7 @@
       try {
         const r = await sfAuth('token?grant_type=refresh_token', { refresh_token: sfRef });
         if (r.ok && r.data.access_token) { sfSet(r.data); return true; }
-        if (r.data && (r.data.error_code || r.data.error)) sfForget();
+        if (r.status >= 400 && r.status < 500 && r.data && (r.data.error_code || r.data.error)) sfForget();
       } catch (e) { /* sem rede: tenta de novo na próxima hora */ }
       return false;
     }
@@ -2613,12 +2619,12 @@
         $('sf-pass').value = '';
         if (!r.ok) { sfSay(r.data.msg || r.data.error_description || 'Não deu certo. Confira o e-mail e a senha.'); return; }
         if (signup && !r.data.access_token) { sfSay('Login criado. Abra o e-mail de confirmação do Supabase, confirme e depois toque em Entrar.'); return; }
-        sfSet(r.data); sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.'); sfProbe();
+        sfSet(r.data); sfErr = null; sfShow(true); sfLastLabel(); sfSay('Conectado ao seu login.'); sfProbe();
       } catch (e) { sfSay('Sem conexão com o servidor.'); }
     }
     $('sf-login').addEventListener('submit', e => { e.preventDefault(); sfEnter(false); });
     $('sf-signup').addEventListener('click', () => sfEnter(true));
-    $('sf-out').addEventListener('click', () => { sfForget(); sfAccounts = []; sfShow(false); sfSay('Você saiu.'); syncLine(); });
+    $('sf-out').addEventListener('click', () => { sfForget(); sfErr = null; sfAccounts = []; sfShow(false); sfSay('Você saiu.'); syncLine(); });
     $('sf-connect').addEventListener('submit', async e => {
       e.preventDefault(); const token = $('sf-token').value.trim(); if (!token) return;
       sfSay('Conectando ao SimpleFIN...');
@@ -2647,39 +2653,67 @@
       L.base = r2(v - sum(state.txs.filter(t => acctOf(t) === acct))); L.hasBalance = true; L.stmtEnd = v; L.balDate = isoDate(new Date());
       save(); render();
     }
-    function sfLastLabel() { syncLine(); const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · próxima em até 2 horas' : '') : ''; }
-    // auto=true: janela curta (14 dias = 1 consulta; o SimpleFIN permite ~24 por dia) e sem mexer na tela além do status
-    async function sfRun(auto) {
-      if (sfBusy) return; sfBusy = true; sfFail = false; syncLine();
+    function sfLastLabel() { syncLine(); const t = sfLastTime(); $('sf-last').textContent = t ? 'Última atualização: ' + sfHora(t) + ($('sf-auto').checked ? ' · confere a cada 30 min' : '') : ''; }
+    // consultas ao banco = requisições do SimpleFIN, contadas numa janela móvel de 24 h (aura-sf-day: [[ts, custo], ...])
+    const sfReqLog = () => { try { const a = JSON.parse(lsGet(sfDayKey)), n = Date.now(); return Array.isArray(a) ? a.filter(x => x && x[0] > n - 864e5 && x[0] <= n + 6e4) : []; } catch (e) { return []; } };
+    const sfReqUsed = () => sfReqLog().reduce((t, x) => t + (+x[1] || 0), 0);
+    const sfReqAdd = n => lsSet(sfDayKey, JSON.stringify(sfReqLog().concat([[Date.now(), n]])));
+    const sfCost = start => start ? Math.min(5, Math.max(1, Math.ceil((Date.now() / 1000 - start) / (90 * 86400)))) : 1;   // janela > 90 dias = mais de 1 requisição
+    const sfHM = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const sfFreeAt = () => { const l = sfReqLog(); return l.length ? l[0][0] + 864e5 : Date.now(); };
+    const sfAge = t => { const a = Date.now() - t; return a < 0 ? Infinity : a; };   // relógio mudou para trás: trata como vencido
+    // falha: nunca marca "verificado"; guarda causa curta para a linha de status (kind: auth, map, conn, net, limit, perm, bank)
+    function sfFailWith(kind, msg, pause) {
+      sfErr = { kind, msg }; sfSay(msg); if (pause) sfPause = Date.now() + pause;
+    }
+    function sfHttpFail(r) {
+      const st = r.data && r.data.status;
+      if (r.status === 401) return sfFailWith('auth', 'Sessão expirada. Entre de novo.');
+      if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); return sfFailWith('conn', 'SimpleFIN não conectado. Conecte no quadro Banco.'); }
+      if (r.status === 403 && !st) return sfFailWith('perm', 'Este login não tem permissão para o banco.');
+      if (r.status === 429 || st === 429 || st === 403) return sfFailWith('limit', 'Limite diário do banco. Tente mais tarde.', Math.max(36e5, sfFreeAt() - Date.now()));
+      sfFailWith('bank', 'Banco indisponível agora.', 18e5);
+    }
+    const sfNoNet = () => sfFailWith('net', navigator.onLine === false ? 'Sem internet.' : 'Sem conexão com o servidor.', 3e5);
+    // auto=true: janela curta (14 dias) e só até SF_REQ_AUTO; short=true (↻ da linha de status): mesma janela, força a consulta (só o teto SF_REQ_HARD vale)
+    async function sfRun(auto, short) {
+      if (sfBusy) return;
+      const since = $('sf-since').value, start = auto || short ? Math.floor(Date.now() / 1000) - 14 * 86400 : (since ? Date.parse(since + 'T00:00:00Z') / 1000 : 0);
+      const cost = sfCost(start);
+      if (sfReqUsed() + cost > (auto ? SF_REQ_AUTO : SF_REQ_HARD)) { if (!auto) { sfFailWith('limit', `Limite diário do banco. Volta às ${sfHM(sfFreeAt())}.`); syncLine(); } return; }
+      sfBusy = true; sfErr = null; syncLine();
       try {
-        if (!(await sfFresh())) {
-          if (!sfRef) { sfShow(false); sfSay('Sessão expirada. Entre de novo para atualizar.'); }
-          else { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); }
-          return;
-        }
-        const since = $('sf-since').value; if (!auto) sfSay('Buscando no banco...');
-        const body = { action: 'sync' };
-        if (auto) body.start = Math.floor(Date.now() / 1000) - 14 * 86400; else if (since) body.start = Date.parse(since + 'T00:00:00Z') / 1000;
-        const r = await sfCall(body);
-        if (auto) sfDayInc();
-        if (r.status === 409) { lsSet(sfConnKey, null); sfDevOpen(true); }
-        if (!r.ok) { sfFail = true; sfSay((auto ? 'Atualização automática falhou: ' : '') + (r.data.error || 'Não consegui buscar.')); if (auto) sfPause = Date.now() + SF_EVERY; return; }
+        if (!(await sfFresh())) { if (!sfRef) { sfShow(false); sfFailWith('auth', 'Sessão expirada. Entre de novo.'); } else sfNoNet(); return; }
+        if (!auto) sfSay('Buscando no banco...');
+        const body = { action: 'sync' }; if (start) body.start = start;
+        let r = await sfCall(body);
+        if (r.status === 401 && (sfSess = null, sfExp = 0, await sfFresh())) r = await sfCall(body);   // sessão recusada pelo servidor: renova uma vez e repete
+        if (r.status !== 401) sfReqAdd(cost);
+        if (!r.ok) { sfHttpFail(r); return; }
         sfAccounts = r.data.accounts || []; sfRenderMap();
         const m = sfLoadMap(), chosen = sfAccounts.filter(a => m[a.id]);
-        if (!chosen.length) { sfSay(`Encontrei ${sfAccounts.length} conta(s). Escolha acima qual é a corrente e qual é a poupança e toque em Atualizar de novo.`); return; }
-        const notes = [];
+        if (!chosen.length) { sfFailWith('map', `Encontrei ${sfAccounts.length} conta(s). Escolha qual é a corrente e qual é a poupança no quadro Banco.`); return; }
+        const notes = []; let added = 0;
         for (const a of chosen) {
-          const before = state.txs.length;
-          importText(sfCsv(a), m[a.id]);
+          const seq = state.impSeq || 0;
+          importText(sfCsv(a), m[a.id]);   // a 1ª importação troca os dados de demonstração: por isso conta pelo lote (imp), não pelo tamanho da lista
+          const n = (state.impSeq || 0) !== seq ? state.txs.filter(t => t.imp === state.impSeq).length : 0;
           const av = parseFloat(a['available-balance']); if (isFinite(av)) sfUseAvail(m[a.id], av);
-          notes.push(`${ACCT[m[a.id]]}: +${state.txs.length - before} lançamentos, saldo ${a.balance}`);
+          added += n;
+          notes.push(`${ACCT[m[a.id]]}: +${n} lançamentos, saldo ${a.balance}`);
         }
-        const bb = {}; for (const a of chosen) { const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']); bb[m[a.id]] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts }; }
+        let old = {}; try { old = JSON.parse(lsGet(sfBankKey)) || {}; } catch (e) {}
+        const bb = {}; for (const a of chosen) {
+          const ts = (a['balance-date'] || 0) * 1000, av = parseFloat(a['available-balance']), k = m[a.id];
+          const tx = Math.max(0, ...(a.transactions || []).filter(t => !t.pending).map(t => t.posted * 1000 || 0), old[k] && old[k].tx || 0);
+          bb[k] = { bal: parseFloat(a.balance), avail: isFinite(av) ? av : null, ts, tx: tx || null };
+        }
         lsSet(sfBankKey, JSON.stringify(bb)); sfBankLines();
-        sfFail = false; lsSet(sfLastKey, String(Date.now())); lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
+        lsSet(sfLastKey, String(Date.now())); lsSet(sfNoteKey, added ? `${added} ${added === 1 ? 'nova transação' : 'novas transações'}` : 'Sem novidades do banco');
+        lsSet(sfConnKey, '1'); sfDevOpen(false); sfLastLabel(); renderZelle();
         const errs = (r.data.errors || []).length ? ` Avisos do banco: ${r.data.errors.map(x => String(x)).join('; ').slice(0, 200)}` : '';
         sfSay((auto ? 'Atualizado automaticamente. ' : 'Atualizado. ') + notes.join(' · ') + '.' + errs);
-      } catch (e) { sfFail = true; if (auto) sfNetPause = Date.now() + 300e3; sfSay('Sem conexão com o servidor.'); } finally { sfBusy = false; syncLine(); }
+      } catch (e) { sfNoNet(); } finally { sfBusy = false; syncLine(); }
     }
     // aparelho novo (ex.: celular): a conexão do SimpleFIN fica guardada no servidor, então basta entrar; testa uma consulta curta, esconde o campo do token e identifica as contas pelo nome
     async function sfProbe() {
@@ -2687,6 +2721,7 @@
       try {
         if (!(await sfFresh())) return;
         const r = await sfCall({ action: 'sync', start: Math.floor(Date.now() / 1000) - 86400 });
+        if (r.status !== 401) sfReqAdd(1);
         if (r.status === 409) { sfDevOpen(true); return; }
         if (!r.ok) return;
         lsSet(sfConnKey, '1'); sfDevOpen(false); sfAccounts = r.data.accounts || [];
@@ -2699,21 +2734,16 @@
       } catch (e) {}
     }
     $('sf-sync').addEventListener('click', () => sfRun(false));
-    // ATUALIZAÇÃO NO CELULAR (auditoria): nada roda com a página fechada ou suspensa; só sincroniza com ela viva.
-    // - app aberto em primeiro plano: setInterval de 60s chama sfTick('timer') -> sincroniza a cada 2 h.
-    // - voltar do segundo plano / abrir: visibilitychange (também no WebView do Capacitor), pageshow (persisted, bfcache do Safari),
-    //   focus e online chamam sfTick() -> sincroniza se já passaram 30 min (SF_OPEN). Timers de aba suspensa não rodam, por isso esses gatilhos.
-    // - aba do Safari suspensa/descartada: ao reabrir recarrega e o sfFresh() abaixo refaz o login pelo refresh token guardado.
-    // - refresh token inválido (sessão perdida): sfForget() e a linha de status leva ao quadro Banco para entrar de novo.
-    // - offline: não gasta consulta (só conta após resposta do servidor); pausa 5 min e o evento 'online' tenta de novo na hora.
-    // - limite do servidor: no máximo SF_DAY_MAX consultas automáticas por dia (aura-sf-day); o botão manual nunca é bloqueado.
-    const sfToday = () => isoDate(new Date());
-    function sfDayN() { try { const o = JSON.parse(lsGet(sfDayKey)); return o && o.d === sfToday() ? (+o.n || 0) : 0; } catch (e) { return 0; } }
-    function sfDayInc() { lsSet(sfDayKey, JSON.stringify({ d: sfToday(), n: sfDayN() + 1 })); }
-    function sfTick(kind) {
-      if (document.hidden || !sfRef || sfBusy || lsGet(sfAutoKey) === '0' || Date.now() < sfPause || Date.now() < sfNetPause) return;
-      if (!Object.keys(sfLoadMap()).length || sfDayN() >= SF_DAY_MAX) return;
-      if (Date.now() - sfLastTime() < (kind === 'timer' ? SF_EVERY : SF_OPEN) - 5000) return;
+    // ATUALIZAÇÃO (auditoria): nada roda com a página fechada ou suspensa; só sincroniza com ela viva e visível.
+    // - primeiro plano: a cada 60 s o setInterval compara o RELÓGIO (Date.now) com a última verificação; passou 30 min (SF_OPEN) -> consulta.
+    //   Não conta ticks: se o timer ficou congelado (iOS, aba em segundo plano) a conta continua certa quando ele volta.
+    // - voltar do segundo plano: visibilitychange, pageshow (bfcache do Safari), focus e online chamam o mesmo sfTick().
+    // - falha nunca atualiza aura-sf-last: a linha de status mostra o motivo e o ↻ tenta de novo (ignora pausa e intervalo).
+    // - limite: SF_REQ_AUTO/SF_REQ_HARD requisições por 24 h (aura-sf-day), contadas só quando o servidor respondeu.
+    function sfTick() {
+      if (document.hidden || !sfRef || sfBusy || lsGet(sfAutoKey) === '0' || Date.now() < sfPause) return;
+      if (!Object.keys(sfLoadMap()).length || sfReqUsed() + 1 > SF_REQ_AUTO) return;
+      if (sfAge(sfLastTime()) < SF_OPEN - 5000) return;
       sfRun(true);
     }
     function sfAgo(t) {
@@ -2722,21 +2752,39 @@
       const d = new Date(t), y = new Date(Date.now() - 864e5);
       return d.toDateString() === y.toDateString() ? `ontem ${pd(d.getHours())}:${pd(d.getMinutes())}` : sfHora(t);
     }
-    // linha 'Atualizado há …' junto ao saldo (visível no celular sem abrir menu)
+    // o que o BANCO informou (balance-date e última transação da resposta do SimpleFIN), separado de quando o app consultou
+    function sfBankInfo() {
+      let bb = {}; try { bb = JSON.parse(lsGet(sfBankKey)) || {}; } catch (e) {}
+      const v = Object.values(bb), ts = Math.max(0, ...v.map(b => b.ts || 0)), tx = Math.max(0, ...v.map(b => b.tx || 0));
+      const dm = t => `${pad(new Date(t).getDate())}/${pad(new Date(t).getMonth() + 1)}`, parts = [];
+      if (tx) parts.push('último movimento ' + dm(tx));
+      if (ts) parts.push('saldo do banco ' + (new Date(ts).toDateString() === new Date().toDateString() ? '' : dm(ts) + ' ') + 'às ' + sfHM(ts));
+      return parts.length ? 'Dado do banco: ' + parts.join(' · ') : '';
+    }
+    // linha de status junto ao saldo: 1) quando o APP verificou  2) o que o BANCO já repassou (visível no celular sem abrir menu)
     function syncLine() {
       const el = $('sync-text'); if (!el) return;
-      const t = sfLastTime();
-      if (sfBusy) el.textContent = 'Atualizando…';
-      else if (sfFail) el.innerHTML = '<button type="button" data-sync style="min-height:44px" class="underline text-amber-300 text-left">Não consegui atualizar: toque para tentar de novo</button>';
-      else if (!sfRef) el.textContent = 'Banco não conectado';
-      else el.textContent = t ? 'Atualizado ' + sfAgo(t) : 'Ainda não atualizado';
-      $('sync-btn').disabled = sfBusy; $('sync-btn').classList.toggle('animate-pulse', sfBusy);
+      const t = sfLastTime(), note = lsGet(sfNoteKey), btn = $('sync-btn'), open = sfErr && ['auth', 'map', 'conn'].includes(sfErr.kind);
+      const L = h => `<div class="leading-snug">${h}</div>`;
+      let h;
+      if (sfBusy) h = L('Atualizando…');
+      else if (sfErr) h = L(`<button type="button" data-sync style="min-height:44px" class="underline text-amber-300 text-left">${esc(sfErr.msg)} ${open ? (sfErr.kind === 'auth' ? 'Entre de novo' : 'Abrir') : 'Tentar de novo'}</button>`) + (t ? L('Última verificação com sucesso: ' + sfAgo(t)) : '');
+      else if (!sfRef) h = L('Banco não conectado');
+      else {
+        h = L(t ? 'Verificado ' + sfAgo(t) + (note ? ' · ' + esc(note) : '') : 'Ainda não verificado');
+        if (!Object.keys(sfLoadMap()).length) h += L('Escolha as contas no quadro Banco para atualizar sozinho.');
+        else if (lsGet(sfAutoKey) !== '0' && sfReqUsed() + 1 > SF_REQ_AUTO) h += L(`Consulta automática pausada até ${sfHM(sfFreeAt())} (limite diário). O ↻ continua valendo.`);
+      }
+      const bi = !sfBusy && sfRef && sfBankInfo(); if (bi) h += L(esc(bi));
+      el.innerHTML = h;
+      btn.disabled = sfBusy; btn.classList.toggle('animate-pulse', sfBusy);
+      const lb = sfErr && !open ? 'Tentar de novo' : 'Atualizar do banco agora'; btn.setAttribute('aria-label', lb); btn.title = lb;
     }
-    $('sync-line').addEventListener('click', e => { if (!e.target.closest('[data-sync]')) return; if (!sfRef) sfOpen(); else sfRun(false); });
+    $('sync-line').addEventListener('click', e => { if (!e.target.closest('[data-sync]')) return; if (!sfRef || (sfErr && ['auth', 'map', 'conn'].includes(sfErr.kind))) sfOpen(); else sfRun(false, true); });
     const sfWake = () => { syncLine(); sfTick(); };
-    window.addEventListener('pageshow', e => { if (e.persisted) sfWake(); });
+    window.addEventListener('pageshow', sfWake);
     window.addEventListener('focus', sfWake);
-    window.addEventListener('online', () => { sfNetPause = 0; sfWake(); });
+    window.addEventListener('online', () => { sfPause = 0; sfWake(); });
     sfDevOpen(lsGet(sfConnKey) !== '1');
     $('sf-newpass').addEventListener('submit', async e => {
       e.preventDefault(); const pw = $('sf-np').value;
@@ -2751,7 +2799,7 @@
     sfBankLines();
     $('sf-auto').checked = lsGet(sfAutoKey) !== '0';
     $('sf-auto').addEventListener('change', () => { lsSet(sfAutoKey, $('sf-auto').checked ? '1' : '0'); sfPause = 0; sfLastLabel(); if ($('sf-auto').checked) sfTick(); });
-    setInterval(() => { syncLine(); sfTick('timer'); }, 60e3); document.addEventListener('visibilitychange', sfWake); syncLine();
+    setInterval(sfWake, 60e3); document.addEventListener('visibilitychange', sfWake); syncLine();
     // volta logado se já entrou antes neste aparelho
     sfRef = lsGet(sfSessKey);
     if (sfRef) sfFresh().then(ok => { if (ok) { sfShow(true); sfLastLabel(); sfProbe(); sfTick(); } else syncLine(); });
@@ -2759,7 +2807,7 @@
     $('btn-bank').addEventListener('click', sfOpen);
     if (location.hash === '#banco') sfOpen();
     $('sf-since').value = `${new Date().getFullYear()}-01-01`;
-    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, syncLine, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
+    if (location.hash === '#test') window.__sf = { sfCsv, setSess: t => { sfSess = t; sfExp = Date.now() + 36e5; }, sfTick, sfRun, syncLine, reqUsed: sfReqUsed, setLast: t => lsSet(sfLastKey, String(t)), setRef: t => { sfRef = t; } };
     // ---- /SIMPLEFIN ----
     if (location.hash === '#test') window.__aura = { bnplData, bnplName, cleanDesc, explainData, explainSentences, parseBoA, parseOFX, norm, importText, derive, getState: () => state, categorize, detectDues, dueList, parseMoney, setDueDay, setMonth: m => { viewMonth = m; render(); } };
 
@@ -2895,7 +2943,25 @@
   </script>
   <script>
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
+    // versão nova do service worker: ao voltar para a tela, procura atualização e, se o worker novo assumiu, recarrega sozinho.
+    // Os dados ficam no localStorage (salvos a cada alteração); não recarrega com campo de texto em uso nem logo após outro reload.
+    (function () {
+      var reg = null, had = !!navigator.serviceWorker.controller, stale = false, wokeAt = 0, K = 'aura-sw-reload';
+      function reload() {
+        var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'button';
+        var last = 0; try { last = +sessionStorage.getItem(K) || 0; } catch (e) {}
+        if (document.hidden || typing || Date.now() - last < 60e3) return;
+        try { sessionStorage.setItem(K, String(Date.now())); } catch (e) {}
+        location.reload();
+      }
+      function wake() { if (document.hidden) return; wokeAt = Date.now(); if (stale) reload(); else if (reg) reg.update().catch(function () {}); }
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!had) { had = true; return; }   // primeira instalação não é atualização
+        stale = true; if (Date.now() - wokeAt < 20e3) reload();
+      });
+      document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
+      addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (r) { reg = r; }).catch(function () {}); });
+    })();
   }
   </script>
 </body>
